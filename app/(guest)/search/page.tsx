@@ -16,7 +16,7 @@ import { FILTER_KEYS, hasFilters, parseSearchParams, type SearchFilters } from "
 import { filterOptions } from "@/components/search/listings";
 import { distanceFrom, searchCars } from "@/components/search/search";
 import type { ListedVehicle } from "@/components/search/vehicle";
-import { isLastMinute } from "@/lib/pricing";
+import { AIRPORT, isLastMinute } from "@/lib/pricing";
 import { cn, formatRange, pluralize, zonedInstant } from "@/lib/utils";
 
 export const instant = false;
@@ -242,8 +242,15 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   return (
     <Container className="flex flex-col gap-4 pt-5 pb-16">
       <SearchForm
-        key={`${filters.where}|${filters.dates?.from}|${filters.dates?.until}|${filters.months}|${filters.fromTime}|${filters.untilTime}`}
-        where={filters.where ?? ""}
+        key={`${filters.where}|${filters.nearSea}|${filters.dates?.from}|${filters.dates?.until}|${filters.months}|${filters.fromTime}|${filters.untilTime}`}
+        where={filters.where ?? (filters.nearSea ? AIRPORT.name : "")}
+        initialGeo={
+          filters.lat && filters.lng
+            ? { lat: filters.lat, lng: filters.lng }
+            : filters.nearSea && !filters.where
+              ? { lat: AIRPORT.lat, lng: AIRPORT.lng }
+              : undefined
+        }
         from={filters.dates?.from}
         until={filters.dates?.until}
         fromTime={filters.fromTime}
