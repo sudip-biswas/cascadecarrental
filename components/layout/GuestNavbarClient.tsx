@@ -54,7 +54,7 @@ export function NavLinks({ account }: { account: Account | null }) {
   if (!account) {
     return (
       <nav className="ml-auto flex items-center gap-1">
-        <Link href="/host/vehicles/new" className={cn(linkClass, "hidden md:flex")}>
+        <Link href="/become-a-host" className={cn(linkClass, "hidden md:flex")}>
           List your car
         </Link>
         <Link href="/login" className={linkClass}>
