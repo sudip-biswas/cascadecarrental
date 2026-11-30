@@ -31,10 +31,12 @@ interface Props {
   monthlyMode?: boolean;
   /** Cheapest car's monthly price (pre-tax cents), shown in the hero. */
   fromPriceCents?: number | null;
+  /** Show a date-first search form in the hero (airport page). */
+  showDateForm?: boolean;
 }
 
 /** A crawlable page of Seattle cars for one kind of trip. */
-export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, current, monthlyMode, fromPriceCents }: Props) {
+export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, current, monthlyMode, fromPriceCents, showDateForm }: Props) {
   const others = RENTAL_PAGES.filter((p) => p.slug !== current);
 
   return (
@@ -111,6 +113,16 @@ export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, curren
               className="mt-1 max-w-3xl"
             />
           )}
+          {showDateForm && (
+            <SearchForm
+              where="SeaTac Airport"
+              initialGeo={{ lat: AIRPORT.lat, lng: AIRPORT.lng }}
+              dateless
+              keep={{ near: "sea" }}
+              size="lg"
+              className="mt-1 max-w-3xl"
+            />
+          )}
         </div>
 
         {/* ── Discount ladder ────────────────────────────────────────────── */}
@@ -146,6 +158,12 @@ export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, curren
         </Tile>
 
         {/* ── Car grid ───────────────────────────────────────────────────── */}
+        {showDateForm && (
+          <div className="flex items-center gap-3 rounded-[20px] bg-sky px-4 py-3 text-[15px] text-sky-ink">
+            <CalendarSearch className="size-5 shrink-0 opacity-70" strokeWidth={1.75} />
+            Add your dates to see exact totals and live availability.
+          </div>
+        )}
         <section className="flex flex-col gap-4 sm:gap-5">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="headline text-[28px] leading-[1.12] sm:text-[44px]">

@@ -6,7 +6,7 @@ import { MapPin, Search } from "lucide-react";
 import { cn, zonedInstant } from "@/lib/utils";
 import { TripDatesPicker } from "./TripDatesPicker";
 import { MonthlyDatesPicker } from "./MonthlyDatesPicker";
-import { DEFAULT_TIME, todayKey, type DateKey } from "./dates";
+import { addDays, DEFAULT_TIME, todayKey, type DateKey } from "./dates";
 import type { GeocodeSuggestion } from "@/app/api/geocode/route";
 
 /** Allowed pickup/return times for the search form: 8 AM – 11 PM. */
@@ -37,6 +37,8 @@ interface Props {
   showMonthsToggle?: boolean;
   /** Filters to keep when searching again from the results page. */
   keep?: Record<string, string>;
+  /** Highlight the date picker and show quick-pick chips when no dates are set. */
+  dateless?: boolean;
   size?: "lg" | "md";
   className?: string;
 }
@@ -44,7 +46,7 @@ interface Props {
 type Mode = "daily" | "monthly";
 
 /** Where and when. Sends people to /search with both in the URL. */
-export function SearchForm({ where = "", initialGeo, from, until, fromTime, untilTime, months, showMonthsToggle = false, keep, size = "lg", className }: Props) {
+export function SearchForm({ where = "", initialGeo, from, until, fromTime, untilTime, months, showMonthsToggle = false, dateless, keep, size = "lg", className }: Props) {
   const router = useRouter();
   const [place, setPlace] = useState(where);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(initialGeo ?? null);
@@ -165,6 +167,20 @@ export function SearchForm({ where = "", initialGeo, from, until, fromTime, unti
     }
   }
 
+  let noDateChips: Array<{ label: string; from: DateKey; until: DateKey }> | null = null;
+  if (dateless && !dates.from && mode !== "monthly") {
+    const today = todayKey();
+    const tomorrow = addDays(today, 1);
+    const dow = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
+    const daysToFri = (5 - dow + 7) % 7 || 7; // 0 on Friday → use next Friday (7)
+    const fri = addDays(today, daysToFri);
+    noDateChips = [
+      { label: "This weekend", from: fri, until: addDays(fri, 3) },
+      { label: "A week", from: tomorrow, until: addDays(tomorrow, 7) },
+      { label: "A month", from: tomorrow, until: addDays(tomorrow, 30) },
+    ];
+  }
+
   return (
     <form
       onSubmit={submit}
@@ -198,6 +214,20 @@ export function SearchForm({ where = "", initialGeo, from, until, fromTime, unti
               )}
             >
               {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {noDateChips && (
+        <div className="flex flex-wrap gap-1.5 sm:basis-full">
+          {noDateChips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => setDates({ from: chip.from, until: chip.until })}
+              className="h-8 rounded-[10px] bg-board px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-line"
+            >
+              {chip.label}
             </button>
           ))}
         </div>
@@ -278,7 +308,7 @@ export function SearchForm({ where = "", initialGeo, from, until, fromTime, unti
           onTimeChange={(ft, ut) => setTimes({ from: ft, until: ut })}
           timeOptions={(key) => key ? validPickupTimes(key) : OPEN_TIMES}
           note="Pickup & return: 8 AM – 11 PM"
-          className="sm:flex-[2_1_280px]"
+          className={cn("sm:flex-[2_1_280px]", dateless && !dates.from && "ring-2 ring-ink rounded-[18px]")}
         />
       )}
       <button

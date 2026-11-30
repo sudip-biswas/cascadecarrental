@@ -238,6 +238,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const keep = Object.fromEntries(
     Object.entries(raw).filter(([k]) => FILTER_KEYS.includes(k) || k === "sort" || k === "view")
   );
+  const dateless = !filters.dates && !filters.months;
 
   return (
     <Container className="flex flex-col gap-4 pt-5 pb-16">
@@ -256,6 +257,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         fromTime={filters.fromTime}
         untilTime={filters.untilTime}
         months={filters.months}
+        dateless={dateless}
         keep={keep}
         size="md"
       />
@@ -271,6 +273,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           <span className="text-[15px] leading-snug opacity-70">We deliver to the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac. No rental counter, no shuttle, no queue — text us when you land and your car is waiting.</span>
         </span>
       </Tile>
+      {dateless && (
+        <div className="flex items-center gap-3 rounded-[20px] bg-sky px-4 py-3 text-[15px] text-sky-ink">
+          <CalendarSearch className="size-5 shrink-0 opacity-70" strokeWidth={1.75} />
+          Add your dates to see exact totals and live availability.
+        </div>
+      )}
       <Suspense key={JSON.stringify(raw)} fallback={<VehicleGridSkeleton layout="row" count={4} />}>
         <Results filters={filters} raw={raw} view={view} />
       </Suspense>

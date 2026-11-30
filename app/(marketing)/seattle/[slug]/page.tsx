@@ -61,6 +61,7 @@ export default async function RentalPage({ params }: PageProps<"/seattle/[slug]"
       current={page.slug}
       monthlyMode={isMonthly}
       fromPriceCents={fromPriceCents}
+      showDateForm={page.slug === "airport-car-rental"}
     />
   );
 }
