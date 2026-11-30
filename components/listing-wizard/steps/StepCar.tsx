@@ -211,7 +211,7 @@ export function StepCar({ data, errors, onChange, onConflict }: Props) {
             <FieldBox label="Trim (optional)">
               <BoxInput value={data.trim} placeholder="LE" onChange={(e) => onChange({ trim: e.target.value })} />
             </FieldBox>
-            <FieldBox label="Type">
+            <FieldBox label="Type" className="col-span-2 sm:col-span-1">
               <BoxSelect
                 value={data.vehicleType}
                 onChange={(e) => onChange({ vehicleType: e.target.value as WizardData["vehicleType"] })}
@@ -222,6 +222,9 @@ export function StepCar({ data, errors, onChange, onConflict }: Props) {
                   </option>
                 ))}
               </BoxSelect>
+              <p className="mt-1.5 text-[12px] leading-snug text-quiet">
+                Limousines, motorcycles, RVs, tow trucks, and vehicles needing a commercial license can&apos;t be listed.
+              </p>
             </FieldBox>
             <FieldBox label="Fuel">
               <BoxSelect

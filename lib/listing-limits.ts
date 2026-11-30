@@ -32,6 +32,10 @@ export const ELIGIBILITY = {
   maxValueUsd: 200_000,
 } as const;
 
+/** Vehicle categories that cannot be listed regardless of age, mileage, or title. */
+export const EXCLUDED_TYPES =
+  "Limousines, motorcycles, RVs, tow trucks, off-road-only vehicles, three-wheelers, and vehicles requiring a commercial license." as const;
+
 export const TITLE_STATUSES = ["clean", "rebuilt", "salvage", "other"] as const;
 export type TitleStatus = (typeof TITLE_STATUSES)[number];
 

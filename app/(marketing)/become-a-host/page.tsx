@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
+  Ban,
   CalendarDays,
   Car,
   Check,
@@ -23,7 +24,7 @@ import {
   PROTECTION_PLAN_NAMES,
   PROTECTION_OUT_OF_POCKET,
 } from "@/lib/pricing";
-import { ELIGIBILITY, LIMITS } from "@/lib/listing-limits";
+import { ELIGIBILITY, EXCLUDED_TYPES, LIMITS } from "@/lib/listing-limits";
 import { Container } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { EarningsCalculator } from "@/components/host/EarningsCalculator";
@@ -415,6 +416,13 @@ export default async function BecomeAHostPage() {
                 </span>
               </div>
             ))}
+            <div className="col-span-full flex items-start gap-3 rounded-[18px] bg-peach px-5 py-4">
+              <Ban className="mt-0.5 size-5 shrink-0 text-error" strokeWidth={1.75} />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-semibold">Not eligible</span>
+                <span className="text-[15px] text-slate">{EXCLUDED_TYPES}</span>
+              </span>
+            </div>
           </div>
         </div>
       </Container>
