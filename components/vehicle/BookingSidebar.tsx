@@ -109,8 +109,10 @@ interface Props {
   pickup?: PickupOption[];
   /** Pre-built /contact URL with car/dates context for the "Ask a question" link. */
   contactHref?: string;
-  /** The details column, rendered by the page. */
-  children: React.ReactNode;
+  /** The details column, rendered by the page. Omit when layout is false. */
+  children?: React.ReactNode;
+  /** When false, renders only the booking aside + mobile bar without the 2-column wrapper. Default: true. */
+  layout?: boolean;
 }
 
 /** Why a date range can't be booked, or null when it can. */
@@ -150,6 +152,7 @@ export function CarBooking({
   pickup = [],
   contactHref,
   children,
+  layout = true,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -274,225 +277,239 @@ export function CarBooking({
     ? "Instant book: you're charged when you book."
     : `Nothing is charged until ${hostName} says yes. Your card is only held.`;
 
+  const asideEl = (
+    <aside
+      id="book"
+      className="flex min-w-0 flex-[1_1_360px] scroll-mt-4 flex-col gap-3.5 rounded-[30px] bg-white p-5 sm:p-[22px] lg:sticky lg:top-4"
+    >
+      <div className="figures flex items-baseline justify-between">
+        <span className="font-display text-[46px] leading-none font-extrabold tracking-[-0.03em]">
+          {formatPrice(perDay)}
+          <span className="font-sans text-base font-medium tracking-normal text-slate"> /day</span>
+        </span>
+        {days > 0 && <span className="text-[15px] text-slate">{pluralize(days, "day")}</span>}
+      </div>
+
+      {!ready && stretches.length > 0 ? (
+        <div className="flex flex-col gap-1 rounded-[18px] bg-mint p-1.5 text-mint-ink">
+          {stretches.map((s) => (
+            <button
+              key={s.per}
+              type="button"
+              onClick={() => changeDates(firstDay, addDays(firstDay, s.days))}
+              className="figures flex items-baseline justify-between gap-3 rounded-[13px] px-2.5 py-2 text-left transition-colors hover:bg-white/50"
+            >
+              <span className="text-sm font-semibold">{s.label}</span>
+              <span className="text-[15px] font-extrabold">
+                {formatPrice(Math.round(s.cents / 100) * 100)}
+                <span className="font-semibold">/{s.per}</span>
+                <span className="font-semibold"> · save {s.pct}%</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        !ready &&
+        longTripDeal && <p className="rounded-[14px] bg-mint px-3.5 py-2.5 text-sm font-semibold text-mint-ink">{longTripDeal}</p>
+      )}
+
+      <TripDatesPicker
+        from={from}
+        until={until}
+        fromTime={fromTime}
+        untilTime={untilTime}
+        onChange={changeDates}
+        onTimeChange={changeTimes}
+        isDisabled={insideNotice}
+        booked={nights}
+        timeOptions={(key) => key ? validPickupTimes(key) : timesOn(hours, key)}
+        note={from && until ? (problem ?? hoursHint(hours, from, until) ?? undefined) : undefined}
+      />
+
+      {pickup.length > 1 && <PickupPicker options={pickup} days={days} spot={spot} onSpot={setSpot} />}
+
+      <div role="radiogroup" aria-label="How to pay" className="grid grid-cols-2 gap-2">
+        {(
+          [
+            {
+              value: "non_refundable" as const,
+              title: "Pay now",
+              body: ready
+                ? `Save ${formatCurrency(payNow.savingsCents)}. Free to cancel for 24 hours.`
+                : `Save ${Math.round(NON_REFUNDABLE_DISCOUNT * 100)}%. Free to cancel for 24 hours.`,
+            },
+            {
+              value: "refundable" as const,
+              title: "Flexible",
+              body: ready
+                ? `${formatCurrency(flexible.totalCents)}. Free to cancel until pick-up.`
+                : "Free to cancel until pick-up.",
+            },
+          ]
+        ).map((option) => {
+          const on = rate === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => changeRate(option.value)}
+              className={cn(
+                "flex flex-col gap-1 rounded-[18px] p-3.5 text-left transition-colors",
+                on ? "bg-ink text-white" : "bg-board hover:bg-line"
+              )}
+            >
+              <span className="flex items-center justify-between text-base font-bold">
+                {option.title}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-[18px] rounded-full",
+                    on ? "border-[5px] border-cobalt bg-white" : "border-2 border-quiet"
+                  )}
+                />
+              </span>
+              <span className={cn("text-sm", on ? "text-[#c9ccd3]" : "text-slate")}>{option.body}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {ready && (
+        <div className="figures flex flex-col gap-2.5 pt-1">
+          <div aria-hidden className="flex h-3 gap-[3px] overflow-hidden rounded-[6px]">
+            <span className="bg-ink" style={{ flex: pricing.subtotalCents }} />
+            <span className="bg-sky" style={{ flex: pricing.taxCents }} />
+          </div>
+          <PriceRow
+            label={
+              pricing.ratesVary
+                ? `${pluralize(days, "day")}, avg ${formatPrice(pricing.dailyRateCents)}`
+                : `${pluralize(days, "day")} × ${formatPrice(pricing.dailyRateCents)}`
+            }
+            value={formatCurrency(pricing.baseCents)}
+          />
+          {pricing.boostCents > 0 && (
+            <PriceRow
+              label={`Last-minute price, ${pricing.boostPct}%`}
+              value={`+${formatCurrency(pricing.boostCents)}`}
+            />
+          )}
+          {pricing.lengthDiscountCents > 0 && (
+            <PriceRow
+              label={
+                <>
+                  Trip savings <span className="text-slate">· {pricing.lengthDiscountLabel}</span>
+                </>
+              }
+              value={`−${formatCurrency(pricing.lengthDiscountCents)}`}
+            />
+          )}
+          {pricing.savingsCents > 0 && (
+            <PriceRow
+              label={`Pay-now discount, ${Math.round(NON_REFUNDABLE_DISCOUNT * 100)}%`}
+              value={`−${formatCurrency(pricing.savingsCents)}`}
+            />
+          )}
+          {pricing.deliveryCents > 0 && pickedSpot && (
+            <PriceRow
+              label={pickedSpot.kind === "custom" ? "Delivery to you" : `Delivery to ${pickedSpot.name}`}
+              value={formatCurrency(pricing.deliveryCents)}
+            />
+          )}
+          <PriceRow label="Tax" value={formatCurrency(pricing.taxCents)} />
+          <Divider />
+          <PriceRow label="Total" value={formatCurrency(pricing.totalCents)} strong />
+          <PayOverTimeNote amountCents={pricing.totalCents} />
+          <span className="text-[13px] text-slate">Protection is optional and picked at checkout.</span>
+        </div>
+      )}
+
+      {ready ? (
+        <Button asChild size="lg" className="min-h-[60px] text-lg">
+          <Link href={reserveHref}>
+            Reserve
+            <ArrowRight className="size-5" strokeWidth={2} />
+          </Link>
+        </Button>
+      ) : (
+        <Button size="lg" disabled className="min-h-[60px] text-lg">
+          {!from || !until ? problem : "Can't book these dates"}
+        </Button>
+      )}
+      {from && until && problem && (
+        <p role="alert" className="text-center text-sm font-semibold text-error">
+          {problem}
+        </p>
+      )}
+      <p className="text-center text-sm text-slate">{chargeNote}</p>
+      {perks &&
+        perkLines(perks).map((line) => (
+          <p key={line} className="-mt-2 text-center text-sm text-slate">
+            {line}
+          </p>
+        ))}
+      {contactHref && (
+        <Link
+          href={contactHref}
+          className="flex items-center justify-center gap-1.5 text-center text-sm font-semibold text-slate hover:text-ink"
+        >
+          Have a question?
+          <ArrowRight className="size-3.5" strokeWidth={2} />
+        </Link>
+      )}
+    </aside>
+  );
+
+  const mobileStickyEl = (
+    <div className="sticky bottom-0 z-30 -mx-4 flex w-[calc(100%+2rem)] items-center justify-between gap-3 rounded-t-[26px] bg-white px-4 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 lg:hidden">
+      {ready ? (
+        <>
+          <span className="figures min-w-0">
+            <span className="block text-[22px] font-extrabold">
+              {formatCurrency(pricing.totalCents)} <span className="text-sm font-semibold text-slate">total</span>
+            </span>
+            <span className="block truncate text-[13px] text-slate">
+              {formatRange(zonedInstant(from, fromTime), zonedInstant(until, untilTime))} · {formatPrice(perDay)}/day · tax in
+            </span>
+          </span>
+          <Button asChild className="h-[54px] shrink-0 px-6 text-[17px]">
+            <Link href={reserveHref}>Reserve</Link>
+          </Button>
+        </>
+      ) : (
+        <>
+          <span className="min-w-0">
+            <span className="block text-[22px] font-extrabold">
+              {formatPrice(perDay)} <span className="text-sm font-semibold text-slate">/day</span>
+            </span>
+            <span className="block truncate text-[13px] text-slate">
+              {from && until && problem ? problem : "Add dates to see the total"}
+            </span>
+          </span>
+          <Button asChild variant="default" className="h-[54px] shrink-0 px-6 text-[17px]">
+            <a href="#book">{from && until ? "Change dates" : "Pick dates"}</a>
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
+  if (!layout) {
+    return (
+      <>
+        {asideEl}
+        {mobileStickyEl}
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-wrap items-start gap-5">
       <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-3.5">{children}</div>
-
-      <aside
-        id="book"
-        className="flex min-w-0 flex-[1_1_360px] scroll-mt-4 flex-col gap-3.5 rounded-[30px] bg-white p-5 sm:p-[22px] lg:sticky lg:top-4"
-      >
-        <div className="figures flex items-baseline justify-between">
-          <span className="font-display text-[46px] leading-none font-extrabold tracking-[-0.03em]">
-            {formatPrice(perDay)}
-            <span className="font-sans text-base font-medium tracking-normal text-slate"> /day</span>
-          </span>
-          {days > 0 && <span className="text-[15px] text-slate">{pluralize(days, "day")}</span>}
-        </div>
-
-        {!ready && stretches.length > 0 ? (
-          <div className="flex flex-col gap-1 rounded-[18px] bg-mint p-1.5 text-mint-ink">
-            {stretches.map((s) => (
-              <button
-                key={s.per}
-                type="button"
-                onClick={() => changeDates(firstDay, addDays(firstDay, s.days))}
-                className="figures flex items-baseline justify-between gap-3 rounded-[13px] px-2.5 py-2 text-left transition-colors hover:bg-white/50"
-              >
-                <span className="text-sm font-semibold">{s.label}</span>
-                <span className="text-[15px] font-extrabold">
-                  {formatPrice(Math.round(s.cents / 100) * 100)}
-                  <span className="font-semibold">/{s.per}</span>
-                  <span className="font-semibold"> · save {s.pct}%</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          !ready &&
-          longTripDeal && <p className="rounded-[14px] bg-mint px-3.5 py-2.5 text-sm font-semibold text-mint-ink">{longTripDeal}</p>
-        )}
-
-        <TripDatesPicker
-          from={from}
-          until={until}
-          fromTime={fromTime}
-          untilTime={untilTime}
-          onChange={changeDates}
-          onTimeChange={changeTimes}
-          isDisabled={insideNotice}
-          booked={nights}
-          timeOptions={(key) => key ? validPickupTimes(key) : timesOn(hours, key)}
-          note={from && until ? (problem ?? hoursHint(hours, from, until) ?? undefined) : undefined}
-        />
-
-        {pickup.length > 1 && <PickupPicker options={pickup} days={days} spot={spot} onSpot={setSpot} />}
-
-        <div role="radiogroup" aria-label="How to pay" className="grid grid-cols-2 gap-2">
-          {(
-            [
-              {
-                value: "non_refundable" as const,
-                title: "Pay now",
-                body: ready
-                  ? `Save ${formatCurrency(payNow.savingsCents)}. Free to cancel for 24 hours.`
-                  : `Save ${Math.round(NON_REFUNDABLE_DISCOUNT * 100)}%. Free to cancel for 24 hours.`,
-              },
-              {
-                value: "refundable" as const,
-                title: "Flexible",
-                body: ready
-                  ? `${formatCurrency(flexible.totalCents)}. Free to cancel until pick-up.`
-                  : "Free to cancel until pick-up.",
-              },
-            ]
-          ).map((option) => {
-            const on = rate === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => changeRate(option.value)}
-                className={cn(
-                  "flex flex-col gap-1 rounded-[18px] p-3.5 text-left transition-colors",
-                  on ? "bg-ink text-white" : "bg-board hover:bg-line"
-                )}
-              >
-                <span className="flex items-center justify-between text-base font-bold">
-                  {option.title}
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-[18px] rounded-full",
-                      on ? "border-[5px] border-cobalt bg-white" : "border-2 border-quiet"
-                    )}
-                  />
-                </span>
-                <span className={cn("text-sm", on ? "text-[#c9ccd3]" : "text-slate")}>{option.body}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {ready && (
-          <div className="figures flex flex-col gap-2.5 pt-1">
-            <div aria-hidden className="flex h-3 gap-[3px] overflow-hidden rounded-[6px]">
-              <span className="bg-ink" style={{ flex: pricing.subtotalCents }} />
-              <span className="bg-sky" style={{ flex: pricing.taxCents }} />
-            </div>
-            <PriceRow
-              label={
-                pricing.ratesVary
-                  ? `${pluralize(days, "day")}, avg ${formatPrice(pricing.dailyRateCents)}`
-                  : `${pluralize(days, "day")} × ${formatPrice(pricing.dailyRateCents)}`
-              }
-              value={formatCurrency(pricing.baseCents)}
-            />
-            {pricing.boostCents > 0 && (
-              <PriceRow
-                label={`Last-minute price, ${pricing.boostPct}%`}
-                value={`+${formatCurrency(pricing.boostCents)}`}
-              />
-            )}
-            {pricing.lengthDiscountCents > 0 && (
-              <PriceRow
-                label={
-                  <>
-                    Trip savings <span className="text-slate">· {pricing.lengthDiscountLabel}</span>
-                  </>
-                }
-                value={`−${formatCurrency(pricing.lengthDiscountCents)}`}
-              />
-            )}
-            {pricing.savingsCents > 0 && (
-              <PriceRow
-                label={`Pay-now discount, ${Math.round(NON_REFUNDABLE_DISCOUNT * 100)}%`}
-                value={`−${formatCurrency(pricing.savingsCents)}`}
-              />
-            )}
-            {pricing.deliveryCents > 0 && pickedSpot && (
-              <PriceRow
-                label={pickedSpot.kind === "custom" ? "Delivery to you" : `Delivery to ${pickedSpot.name}`}
-                value={formatCurrency(pricing.deliveryCents)}
-              />
-            )}
-            <PriceRow label="Tax" value={formatCurrency(pricing.taxCents)} />
-            <Divider />
-            <PriceRow label="Total" value={formatCurrency(pricing.totalCents)} strong />
-            <PayOverTimeNote amountCents={pricing.totalCents} />
-            <span className="text-[13px] text-slate">Protection is optional and picked at checkout.</span>
-          </div>
-        )}
-
-        {ready ? (
-          <Button asChild size="lg" className="min-h-[60px] text-lg">
-            <Link href={reserveHref}>
-              Reserve
-              <ArrowRight className="size-5" strokeWidth={2} />
-            </Link>
-          </Button>
-        ) : (
-          <Button size="lg" disabled className="min-h-[60px] text-lg">
-            {!from || !until ? problem : "Can't book these dates"}
-          </Button>
-        )}
-        {from && until && problem && (
-          <p role="alert" className="text-center text-sm font-semibold text-error">
-            {problem}
-          </p>
-        )}
-        <p className="text-center text-sm text-slate">{chargeNote}</p>
-        {perks &&
-          perkLines(perks).map((line) => (
-            <p key={line} className="-mt-2 text-center text-sm text-slate">
-              {line}
-            </p>
-          ))}
-        {contactHref && (
-          <Link
-            href={contactHref}
-            className="flex items-center justify-center gap-1.5 text-center text-sm font-semibold text-slate hover:text-ink"
-          >
-            Have a question?
-            <ArrowRight className="size-3.5" strokeWidth={2} />
-          </Link>
-        )}
-      </aside>
-
-      {/* Phones: the price and button stay in reach while scrolling the details. */}
-      <div className="sticky bottom-0 z-30 -mx-4 flex w-[calc(100%+2rem)] items-center justify-between gap-3 rounded-t-[26px] bg-white px-4 pt-3.5 pb-[calc(14px+env(safe-area-inset-bottom))] sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 lg:hidden">
-        {ready ? (
-          <>
-            <span className="figures min-w-0">
-              <span className="block text-[22px] font-extrabold">
-                {formatCurrency(pricing.totalCents)} <span className="text-sm font-semibold text-slate">total</span>
-              </span>
-              <span className="block truncate text-[13px] text-slate">
-                {formatRange(zonedInstant(from, fromTime), zonedInstant(until, untilTime))} · {formatPrice(perDay)}/day · tax in
-              </span>
-            </span>
-            <Button asChild className="h-[54px] shrink-0 px-6 text-[17px]">
-              <Link href={reserveHref}>Reserve</Link>
-            </Button>
-          </>
-        ) : (
-          <>
-            <span className="min-w-0">
-              <span className="block text-[22px] font-extrabold">
-                {formatPrice(perDay)} <span className="text-sm font-semibold text-slate">/day</span>
-              </span>
-              <span className="block truncate text-[13px] text-slate">
-                {from && until && problem ? problem : "Add dates to see the total"}
-              </span>
-            </span>
-            <Button asChild variant="default" className="h-[54px] shrink-0 px-6 text-[17px]">
-              <a href="#book">{from && until ? "Change dates" : "Pick dates"}</a>
-            </Button>
-          </>
-        )}
-      </div>
+      {asideEl}
+      {mobileStickyEl}
     </div>
   );
 }

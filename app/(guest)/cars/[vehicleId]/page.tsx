@@ -51,8 +51,9 @@ import { ShareReport } from "@/components/vehicle/ShareReport";
 import { SimilarCars } from "@/components/vehicle/SimilarCars";
 import { CategoryBars } from "@/components/reviews/CategoryBars";
 import { fuelLabel, typeLabel } from "@/components/search/categories";
-import { daysBetween, readDates } from "@/components/search/dates";
+import { daysBetween, readDates, type DateKey } from "@/components/search/dates";
 import { coverImage, firstName } from "@/components/search/vehicle";
+import type { RateType } from "@/lib/pricing";
 
 export const instant = false;
 
@@ -193,6 +194,156 @@ function Stars({ value }: { value: number }) {
   );
 }
 
+// ─── Streaming async components ───────────────────────────────────────────────
+
+interface BookingSectionProps {
+  car: CarRow;
+  host: string;
+  initialFrom: DateKey | undefined;
+  initialUntil: DateKey | undefined;
+  initialFromTime: string | undefined;
+  initialUntilTime: string | undefined;
+  initialRate: RateType;
+  isLoggedIn: boolean;
+  dates: { from: DateKey; until: DateKey } | null;
+}
+
+async function BookingSection({
+  car,
+  host,
+  initialFrom,
+  initialUntil,
+  initialFromTime,
+  initialUntilTime,
+  initialRate,
+  isLoggedIn,
+  dates,
+}: BookingSectionProps) {
+  const supabase = await createClient();
+  const [unavailable, dailyPrices, tripRules, spots] = await Promise.all([
+    unavailableRanges(car.id),
+    loadDailyPrices(car.id, toDateKey(new Date())),
+    loadTripRules(supabase, car.id),
+    loadPickupSpots(createAdminClient(), car),
+  ]);
+  const pickup = spots.map(publicOption);
+  const todayCents = dailyPrices[toDateKey(new Date())] ?? car.daily_rate_cents;
+  const contactHref = `/contact?car=${encodeURIComponent(`${car.year} ${car.make} ${car.model}`)}${dates?.from ? `&from=${dates.from}` : ""}${dates?.until ? `&until=${dates.until}` : ""}`;
+
+  return (
+    <CarBooking
+      layout={false}
+      vehicle={{
+        id: car.id,
+        daily_rate_cents: car.daily_rate_cents,
+        weekly_discount_pct: car.weekly_discount_pct,
+        monthly_discount_pct: car.monthly_discount_pct,
+        three_day_discount_pct: car.three_day_discount_pct,
+        two_week_discount_pct: car.two_week_discount_pct,
+        three_week_discount_pct: car.three_week_discount_pct,
+        last_minute_boost_pct: car.last_minute_boost_pct,
+        min_trip_days: car.min_trip_days,
+        max_trip_days: car.max_trip_days,
+        advance_notice_hours: car.advance_notice_hours,
+        instant_book: car.instant_book,
+      }}
+      hostName={host}
+      unavailable={unavailable}
+      dailyPrices={dailyPrices}
+      todayCents={todayCents}
+      initialFrom={initialFrom}
+      initialUntil={initialUntil}
+      initialFromTime={initialFromTime}
+      initialUntilTime={initialUntilTime}
+      initialRate={initialRate}
+      isLoggedIn={isLoggedIn}
+      tripRules={tripRules ?? undefined}
+      pickup={pickup}
+      contactHref={contactHref}
+      perks={{
+        minAge: car.min_age,
+        youngDriverFeeCents: car.young_driver_fee_cents,
+        delivery: pickup.length > 1,
+        extras: car.vehicle_extras.filter((e) => e.active).sort((a, b) => a.position - b.position).map((e) => e.name),
+        depositCents: car.deposit_cents || undefined,
+      }}
+    />
+  );
+}
+
+interface CarReviewsProps {
+  vehicleId: string;
+  host: string;
+  ratingAvg: number | null;
+}
+
+async function CarReviews({ vehicleId, host, ratingAvg }: CarReviewsProps) {
+  const supabase = await createClient();
+  const [{ data: reviewData }, { data: categoryRatings }] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select("id, created_at, rating_overall, body, host_reply, reviewer:profiles!reviewer_id(full_name)")
+      .eq("vehicle_id", vehicleId)
+      .eq("kind", "guest_to_host")
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("reviews")
+      .select("rating_cleanliness, rating_maintenance, rating_communication, rating_convenience, rating_accuracy")
+      .eq("vehicle_id", vehicleId)
+      .eq("kind", "guest_to_host"),
+  ]);
+  const reviews = (reviewData ?? []) as unknown as ReviewRow[];
+
+  return reviews.length ? (
+    <Tile className="flex flex-col gap-4 rounded-[24px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <TileTitle>Reviews</TileTitle>
+        {ratingAvg && (
+          <span className="flex items-center gap-1.5 text-base font-bold">
+            <Star className="size-4 fill-ink" strokeWidth={0} />
+            {ratingAvg.toFixed(2)}
+            <span className="font-medium text-slate">· {pluralize(reviews.length, "review")}</span>
+          </span>
+        )}
+      </div>
+      <CategoryBars reviews={categoryRatings ?? []} />
+      <ul className="flex flex-col gap-2">
+        {reviews.map((review) => (
+          <li key={review.id} className="flex flex-col gap-2 rounded-[18px] bg-board p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[15px] font-bold">
+                {firstName(review.reviewer?.full_name) ?? "A guest"}
+                <span className="font-medium text-slate"> · {formatDate(review.created_at, { day: undefined, month: "long" })}</span>
+              </span>
+              <Stars value={review.rating_overall} />
+            </div>
+            {review.body && <p className="text-[15px] leading-[1.5]">{review.body}</p>}
+            {review.host_reply && (
+              <p className="rounded-[14px] bg-white px-3.5 py-2.5 text-sm text-slate">
+                <span className="font-bold text-ink">{host}: </span>
+                {review.host_reply}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  ) : (
+    <div className="flex flex-wrap items-center gap-4 rounded-[24px] bg-white p-5 sm:p-[22px]">
+      <span className="flex size-[52px] items-center justify-center rounded-[15px] bg-butter">
+        <Star className="size-6" strokeWidth={1.75} />
+      </span>
+      <span className="flex-[1_1_240px]">
+        <span className="mb-1.5 block font-display text-[24px] font-extrabold">Be the first to review</span>
+        <span className="text-[15px] text-slate">Reviews appear here after each completed trip.</span>
+      </span>
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
 export default async function CarPage({ params, searchParams }: PageProps<"/cars/[vehicleId]">) {
   const slug = (await params).vehicleId;
   const vehicleId = carIdFromSlug(slug);
@@ -215,43 +366,12 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
     permanentRedirect(qs ? `${path}?${qs}` : path);
   }
   const isOwner = user?.id === car.host_id;
-  // Queue the favorites lookup immediately so it runs in parallel with everything else.
+
+  // Fast single-row indexed lookup; start immediately after Wave 1.
   const favoriteQ = user
     ? supabase.from("favorites").select("vehicle_id").eq("user_id", user.id).eq("vehicle_id", vehicleId).maybeSingle()
     : Promise.resolve({ data: null });
-
-  const [
-    { data: reviewData, count: reviewCount },
-    unavailable,
-    dailyPrices,
-    tripRules,
-    spots,
-    { data: categoryRatings },
-    { data: favorite },
-  ] = await Promise.all([
-    supabase
-      .from("reviews")
-      .select("id, created_at, rating_overall, body, host_reply, reviewer:profiles!reviewer_id(full_name)", { count: "exact" })
-      .eq("vehicle_id", vehicleId)
-      .eq("kind", "guest_to_host")
-      .order("created_at", { ascending: false })
-      .limit(10),
-    unavailableRanges(vehicleId),
-    loadDailyPrices(vehicleId, toDateKey(new Date())),
-    loadTripRules(supabase, vehicleId),
-    // Spot addresses are private until booking: read server-side, send names and prices.
-    loadPickupSpots(createAdminClient(), car),
-    // Category bars average every guest rating, not just the ten listed.
-    supabase
-      .from("reviews")
-      .select("rating_cleanliness, rating_maintenance, rating_communication, rating_convenience, rating_accuracy")
-      .eq("vehicle_id", vehicleId)
-      .eq("kind", "guest_to_host"),
-    favoriteQ,
-  ]);
-  const pickup = spots.map(publicOption);
-  const todayCents = dailyPrices[toDateKey(new Date())] ?? car.daily_rate_cents;
-  const reviews = (reviewData ?? []) as unknown as ReviewRow[];
+  const { data: favorite } = await favoriteQ;
 
   const name = `${car.make} ${car.model}`;
   const displayName = car.persona?.name ?? car.host?.full_name;
@@ -273,7 +393,7 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
       "@context": "https://schema.org",
       "@type": ["Product", "Car"],
       name: `${car.year} ${name}${car.trim ? ` ${car.trim}` : ""}`,
-      description: car.description || summary(car, todayCents),
+      description: car.description || summary(car, car.daily_rate_cents),
       url: absoluteUrl(path),
       image: [...car.vehicle_images].sort((a, b) => a.position - b.position).map((img) => img.url),
       brand: { "@type": "Brand", name: car.make },
@@ -288,11 +408,11 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
       offers: {
         "@type": "Offer",
         url: absoluteUrl(path),
-        price: (todayCents / 100).toFixed(2),
+        price: (car.daily_rate_cents / 100).toFixed(2),
         priceCurrency: "USD",
         priceSpecification: {
           "@type": "UnitPriceSpecification",
-          price: (todayCents / 100).toFixed(2),
+          price: (car.daily_rate_cents / 100).toFixed(2),
           priceCurrency: "USD",
           unitCode: "DAY",
           referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "DAY" },
@@ -302,25 +422,15 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
         areaServed: { "@type": "City", name: "Seattle" },
         availableAtOrFrom: { "@type": "Place", name: car.location_name },
       },
-      ...(reviewCount && car.rating_avg
+      ...(car.trip_count > 0 && car.rating_avg
         ? {
             aggregateRating: {
               "@type": "AggregateRating",
               ratingValue: car.rating_avg.toFixed(2),
-              reviewCount,
+              reviewCount: car.trip_count,
               bestRating: 5,
               worstRating: 1,
             },
-            // Google wants a named author, so unnamed reviews stay out of the markup.
-            review: reviews
-              .filter((r) => firstName(r.reviewer?.full_name))
-              .map((r) => ({
-                "@type": "Review",
-                author: { "@type": "Person", name: firstName(r.reviewer?.full_name) },
-                datePublished: r.created_at.slice(0, 10),
-                reviewRating: { "@type": "Rating", ratingValue: r.rating_overall, bestRating: 5, worstRating: 1 },
-                reviewBody: r.body || undefined,
-              })),
           }
         : {}),
     },
@@ -336,13 +446,8 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
     },
   ];
 
-  const features = Object.entries(
-    car.vehicle_features.reduce<Record<string, string[]>>((acc, f) => {
-      (acc[f.category] ??= []).push(f.feature);
-      return acc;
-    }, {})
-  );
-
+  // First-paint details: title, specs, features, location, description.
+  // Reviews stream in separately via CarReviews below.
   const details = (
     <>
       <div className="flex flex-col gap-2.5 py-1.5">
@@ -435,54 +540,15 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
           <p className="text-base leading-[1.5] whitespace-pre-line text-slate">{car.description}</p>
         </Tile>
       )}
+    </>
+  );
 
-
-      {reviews.length ? (
-        <Tile className="flex flex-col gap-4 rounded-[24px]">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <TileTitle>Reviews</TileTitle>
-            {car.rating_avg && (
-              <span className="flex items-center gap-1.5 text-base font-bold">
-                <Star className="size-4 fill-ink" strokeWidth={0} />
-                {car.rating_avg.toFixed(2)}
-                <span className="font-medium text-slate">· {pluralize(reviews.length, "review")}</span>
-              </span>
-            )}
-          </div>
-          <CategoryBars reviews={categoryRatings ?? []} />
-          <ul className="flex flex-col gap-2">
-            {reviews.map((review) => (
-              <li key={review.id} className="flex flex-col gap-2 rounded-[18px] bg-board p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[15px] font-bold">
-                    {firstName(review.reviewer?.full_name) ?? "A guest"}
-                    <span className="font-medium text-slate"> · {formatDate(review.created_at, { day: undefined, month: "long" })}</span>
-                  </span>
-                  <Stars value={review.rating_overall} />
-                </div>
-                {review.body && <p className="text-[15px] leading-[1.5]">{review.body}</p>}
-                {review.host_reply && (
-                  <p className="rounded-[14px] bg-white px-3.5 py-2.5 text-sm text-slate">
-                    <span className="font-bold text-ink">{host}: </span>
-                    {review.host_reply}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Tile>
-      ) : (
-        <div className="flex flex-wrap items-center gap-4 rounded-[24px] bg-white p-5 sm:p-[22px]">
-          <span className="flex size-[52px] items-center justify-center rounded-[15px] bg-butter">
-            <Star className="size-6" strokeWidth={1.75} />
-          </span>
-          <span className="flex-[1_1_240px]">
-            <span className="mb-1.5 block font-display text-[24px] font-extrabold">Be the first to review</span>
-            <span className="text-[15px] text-slate">Reviews appear here after each completed trip.</span>
-          </span>
-        </div>
-      )}
-
+  const leftColumn = (
+    <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-3.5">
+      {details}
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-[24px] bg-white" />}>
+        <CarReviews vehicleId={vehicleId} host={host} ratingAvg={car.rating_avg} />
+      </Suspense>
       <FleetCard messageHref={!isOwner && car.host ? `/messages/new?host=${car.host.id}` : null} />
       <RulesOfTheRoad
         host={host}
@@ -491,7 +557,7 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
         extraMileFeeCents={car.extra_mile_fee_cents}
       />
       <ShareReport vehicleId={car.id} title={`${car.year} ${name}`} path={path} userId={user?.id ?? null} isOwner={isOwner} />
-    </>
+    </div>
   );
 
   return (
@@ -501,7 +567,7 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
 
       {isOwner ? (
         <div className="flex flex-wrap items-start gap-5 pb-16">
-          <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-3.5">{details}</div>
+          {leftColumn}
           <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-3 rounded-[30px] bg-white p-[22px] lg:sticky lg:top-4">
             <span className="font-display text-[28px] font-extrabold">This is your car</span>
             <p className="text-[15px] text-slate">This is how guests see it. You can&apos;t book your own car.</p>
@@ -511,44 +577,26 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
           </aside>
         </div>
       ) : (
-        <CarBooking
-          vehicle={{
-            id: car.id,
-            daily_rate_cents: car.daily_rate_cents,
-            weekly_discount_pct: car.weekly_discount_pct,
-            monthly_discount_pct: car.monthly_discount_pct,
-            three_day_discount_pct: car.three_day_discount_pct,
-            two_week_discount_pct: car.two_week_discount_pct,
-            three_week_discount_pct: car.three_week_discount_pct,
-            last_minute_boost_pct: car.last_minute_boost_pct,
-            min_trip_days: car.min_trip_days,
-            max_trip_days: car.max_trip_days,
-            advance_notice_hours: car.advance_notice_hours,
-            instant_book: car.instant_book,
-          }}
-          hostName={host}
-          unavailable={unavailable}
-          dailyPrices={dailyPrices}
-          todayCents={todayCents}
-          initialFrom={dates?.from}
-          initialUntil={dates?.until}
-          initialFromTime={fromTime}
-          initialUntilTime={untilTime}
-          initialRate={rate}
-          isLoggedIn={!!user}
-          tripRules={tripRules ?? undefined}
-          pickup={pickup}
-          contactHref={`/contact?car=${encodeURIComponent(`${car.year} ${car.make} ${car.model}`)}${dates?.from ? `&from=${dates.from}` : ""}${dates?.until ? `&until=${dates.until}` : ""}`}
-          perks={{
-            minAge: car.min_age,
-            youngDriverFeeCents: car.young_driver_fee_cents,
-            delivery: pickup.length > 1,
-            extras: car.vehicle_extras.filter((e) => e.active).sort((a, b) => a.position - b.position).map((e) => e.name),
-            depositCents: car.deposit_cents || undefined,
-          }}
-        >
-          {details}
-        </CarBooking>
+        <div className="flex flex-wrap items-start gap-5 pb-16">
+          {leftColumn}
+          <Suspense
+            fallback={
+              <div className="h-[480px] min-w-0 flex-[1_1_360px] animate-pulse rounded-[30px] bg-white" />
+            }
+          >
+            <BookingSection
+              car={car}
+              host={host}
+              initialFrom={dates?.from}
+              initialUntil={dates?.until}
+              initialFromTime={fromTime}
+              initialUntilTime={untilTime}
+              initialRate={rate as RateType}
+              isLoggedIn={!!user}
+              dates={dates}
+            />
+          </Suspense>
+        </div>
       )}
 
       <Suspense fallback={<div className="h-[220px] animate-pulse rounded-[28px] bg-white/50" />}>
