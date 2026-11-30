@@ -218,7 +218,7 @@ export function ListingWizard() {
           {step === 1 && <StepPhotos data={data} errors={errors} onChange={update} />}
           {step === 2 && <StepPrice data={data} errors={errors} onChange={update} />}
           {step === 3 && <StepRules data={data} errors={errors} onChange={update} />}
-          {step === 4 && <StepReview data={data} onEdit={goTo} />}
+          {step === 4 && <StepReview data={data} onEdit={goTo} onChange={update} />}
         </main>
 
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-2.5 lg:sticky lg:top-5">

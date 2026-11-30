@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_TRIP_DAYS, LIMITS, VIN_PATTERN } from "@/lib/listing-limits";
+import { DEFAULT_MAX_TRIP_DAYS, ELIGIBILITY, LIMITS, TITLE_STATUSES, VIN_PATTERN, type TitleStatus } from "@/lib/listing-limits";
 import { DEFAULT_DISCOUNTS } from "@/lib/pricing";
 
 export const VEHICLE_TYPES = ["sedan", "suv", "truck", "van", "sports", "luxury", "electric"] as const;
@@ -43,6 +43,8 @@ export interface WizardData {
   transmission: (typeof TRANSMISSIONS)[number];
   seats: number;
   mpg: string;
+  mileage: string;
+  titleStatus: TitleStatus;
   description: string;
   // 2 Photos, in order; the first is the cover
   photos: Photo[];
@@ -61,6 +63,8 @@ export interface WizardData {
   maxTripDays: number;
   advanceNoticeHours: number;
   instantBook: boolean;
+  /** True when the host has ticked all five eligibility attestations on the final step. */
+  attested: boolean;
 }
 
 export const DEFAULT_DATA: WizardData = {
@@ -76,6 +80,8 @@ export const DEFAULT_DATA: WizardData = {
   transmission: "automatic",
   seats: 5,
   mpg: "",
+  mileage: "",
+  titleStatus: "clean",
   description: "",
   photos: [],
   dailyRateCents: 5000,
@@ -91,6 +97,7 @@ export const DEFAULT_DATA: WizardData = {
   maxTripDays: DEFAULT_MAX_TRIP_DAYS,
   advanceNoticeHours: 1,
   instantBook: false,
+  attested: false,
 };
 
 export const STEPS = ["Car", "Photos", "Price", "Rules", "Go live"] as const;
@@ -105,13 +112,26 @@ export function validateStep(step: StepIndex, d: WizardData): Errors {
     if (d.vin && !VIN_PATTERN.test(d.vin)) e.vin = "A VIN is 17 letters and numbers.";
     if (!d.make.trim()) e.make = "Add the make.";
     if (!d.model.trim()) e.model = "Add the model.";
-    if (d.year < LIMITS.yearMin || d.year > LIMITS.yearMax) {
-      e.year = `Cars from ${LIMITS.yearMin} to ${LIMITS.yearMax} only.`;
+    if (d.year < ELIGIBILITY.minModelYear || d.year > LIMITS.yearMax) {
+      e.year = `${ELIGIBILITY.minModelYear} or newer only. Cars older than 12 model years are not eligible.`;
     }
     if (!d.licensePlate.trim()) e.licensePlate = "Add the plate.";
     else if (d.licensePlate.trim().length > LIMITS.plateMax) e.licensePlate = "That plate looks too long.";
     if (!Number.isInteger(d.seats) || d.seats < LIMITS.seatsMin || d.seats > LIMITS.seatsMax) {
       e.seats = `Between ${LIMITS.seatsMin} and ${LIMITS.seatsMax} seats.`;
+    }
+    if (!d.mileage.trim()) {
+      e.mileage = "Add the current odometer reading.";
+    } else {
+      const mi = Number(d.mileage);
+      if (!Number.isInteger(mi) || mi < 0 || mi > 999_999) {
+        e.mileage = "Enter a whole number for the odometer (0 – 999,999).";
+      } else if (mi >= ELIGIBILITY.maxMileage) {
+        e.mileage = `Under ${ELIGIBILITY.maxMileage.toLocaleString()} miles only. This car has too many miles to list.`;
+      }
+    }
+    if (!TITLE_STATUSES.includes(d.titleStatus) || d.titleStatus !== "clean") {
+      e.titleStatus = "Only cars with a clean title can be listed on Cascade.";
     }
     if (d.mpg.trim()) {
       const mpg = Number(d.mpg);
@@ -133,6 +153,9 @@ export function validateStep(step: StepIndex, d: WizardData): Errors {
   if (step === 3) {
     if (!d.locationName.trim()) e.locationName = "Say where guests pick up.";
     if (d.maxTripDays < d.minTripDays) e.maxTripDays = "Longest trip can't be shorter than the shortest.";
+  }
+  if (step === 4 && !d.attested) {
+    e.attested = "Check all five boxes to confirm your car meets Cascade's eligibility requirements.";
   }
   return e;
 }

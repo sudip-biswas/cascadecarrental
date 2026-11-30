@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_MAX_TRIP_DAYS, LIMITS, VIN_PATTERN } from "@/lib/listing-limits";
+import { DEFAULT_MAX_TRIP_DAYS, ELIGIBILITY, LIMITS, VIN_PATTERN } from "@/lib/listing-limits";
 import { DEFAULT_DISCOUNTS } from "@/lib/pricing";
 import { refreshAutoPrices } from "@/lib/auto-pricing-refresh";
 
@@ -16,7 +16,7 @@ const schema = z
   .object({
     make: text(40).min(1, "Add the make"),
     model: text(60).min(1, "Add the model"),
-    year: z.number().int().min(LIMITS.yearMin).max(LIMITS.yearMax),
+    year: z.number().int().min(ELIGIBILITY.minModelYear).max(LIMITS.yearMax),
     trim: optionalText(60),
     color: optionalText(30),
     licensePlate: text(LIMITS.plateMax).min(1, "Add the plate").transform((v) => v.toUpperCase()),
@@ -40,6 +40,8 @@ const schema = z
         .max(LIMITS.mpgMax, "MPG has to be between 1 and 150")
         .optional()
     ),
+    mileage: z.coerce.number().int().min(0, "Add the odometer reading").max(999_999, "Odometer seems too high"),
+    titleStatus: z.enum(["clean", "rebuilt", "salvage", "other"]),
     description: optionalText(1000),
     locationName: text(80).min(1, "Add the pickup area"),
     locationAddress: optionalText(200),
@@ -81,6 +83,17 @@ export async function POST(req: Request) {
   }
   const v = parsed.data;
 
+  // Eligibility gates (new listings only — existing cars are grandfathered at their creation year/mileage).
+  if (v.year < ELIGIBILITY.minModelYear) {
+    return fail(`${ELIGIBILITY.minModelYear} model year or newer only. Cars older than 12 model years are not eligible.`, 400);
+  }
+  if (v.mileage >= ELIGIBILITY.maxMileage) {
+    return fail(`Under ${ELIGIBILITY.maxMileage.toLocaleString()} miles only. This car has too many miles to list.`, 400);
+  }
+  if (v.titleStatus !== "clean") {
+    return fail("Only cars with a clean title can be listed on Cascade.", 400);
+  }
+
   // Photos must be ones this host uploaded through /api/uploads.
   const ownPrefix = `${STORAGE_PREFIX}${user.id}/`;
   if (v.images.some((img) => !img.url.startsWith(ownPrefix))) {
@@ -117,6 +130,8 @@ export async function POST(req: Request) {
       transmission: v.transmission,
       seats: v.seats,
       mpg: v.mpg ?? null,
+      mileage: v.mileage,
+      title_status: v.titleStatus,
       description: v.description,
       location_name: v.locationName,
       location_address: v.locationAddress,

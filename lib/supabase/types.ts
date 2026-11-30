@@ -196,6 +196,8 @@ export type Database = {
           airport_delivery_fee_cents: number | null;
           trip_buffer_hours: number;
           weekend_min_two_days: boolean;
+          mileage: number | null;
+          title_status: string | null;
         };
         Insert: {
           id?: string;
@@ -251,6 +253,8 @@ export type Database = {
           airport_delivery_fee_cents?: number | null;
           trip_buffer_hours?: number;
           weekend_min_two_days?: boolean;
+          mileage?: number | null;
+          title_status?: string | null;
         };
         Update: {
           id?: string;
@@ -305,6 +309,8 @@ export type Database = {
           airport_delivery_fee_cents?: number | null;
           trip_buffer_hours?: number;
           weekend_min_two_days?: boolean;
+          mileage?: number | null;
+          title_status?: string | null;
         };
         Relationships: [
           {

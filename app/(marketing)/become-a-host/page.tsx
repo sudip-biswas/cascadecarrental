@@ -23,7 +23,7 @@ import {
   PROTECTION_PLAN_NAMES,
   PROTECTION_OUT_OF_POCKET,
 } from "@/lib/pricing";
-import { LIMITS } from "@/lib/listing-limits";
+import { ELIGIBILITY, LIMITS } from "@/lib/listing-limits";
 import { Container } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { EarningsCalculator } from "@/components/host/EarningsCalculator";
@@ -385,7 +385,22 @@ export default async function BecomeAHostPage() {
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {[
-              { title: "Model year", detail: `${LIMITS.yearMin} or newer` },
+              {
+                title: "Model year",
+                detail: `${ELIGIBILITY.minModelYear} or newer — maximum 12 model years old. This updates automatically each year.`,
+              },
+              {
+                title: "Odometer",
+                detail: `Under ${ELIGIBILITY.maxMileage.toLocaleString()} miles at the time of listing.`,
+              },
+              {
+                title: "Title",
+                detail: "Clean title only — rebuilt, salvage, and other titles are not eligible.",
+              },
+              {
+                title: "Fair market value",
+                detail: `$${ELIGIBILITY.maxValueUsd.toLocaleString()} or less. Confirm at listing.`,
+              },
               { title: "Seats", detail: `${LIMITS.seatsMin}–${LIMITS.seatsMax} seats` },
               { title: "Daily rate", detail: `$${LIMITS.rateMinCents / 100}–$${LIMITS.rateMaxCents / 100} a day` },
               { title: "License plate", detail: "Required — used to verify the listing is unique on Cascade" },

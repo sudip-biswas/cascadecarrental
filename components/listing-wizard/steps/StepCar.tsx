@@ -14,7 +14,7 @@ import {
   type Errors,
   type WizardData,
 } from "../data";
-import { LIMITS } from "@/lib/listing-limits";
+import { ELIGIBILITY, LIMITS, TITLE_LABELS, TITLE_STATUSES } from "@/lib/listing-limits";
 import { suggestDailyRate } from "@/lib/suggested-rate";
 
 interface Props {
@@ -37,7 +37,7 @@ interface Decoded {
   error?: string;
 }
 
-const YEARS = Array.from({ length: LIMITS.yearMax - LIMITS.yearMin + 1 }, (_, i) => LIMITS.yearMax - i);
+const YEARS = Array.from({ length: LIMITS.yearMax - ELIGIBILITY.minModelYear + 1 }, (_, i) => LIMITS.yearMax - i);
 
 export function StepCar({ data, errors, onChange, onConflict }: Props) {
   const [lookup, setLookup] = useState<"idle" | "loading" | "done" | "failed">("idle");
@@ -277,6 +277,29 @@ export function StepCar({ data, errors, onChange, onConflict }: Props) {
         </FieldBox>
         <FieldBox label="Colour (optional)">
           <BoxInput value={data.color} placeholder="Grey" onChange={(e) => onChange({ color: e.target.value })} />
+        </FieldBox>
+        <FieldBox label="Odometer (miles)" error={errors.mileage}>
+          <BoxInput
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={999_999}
+            placeholder="45000"
+            value={data.mileage}
+            onChange={(e) => onChange({ mileage: e.target.value })}
+          />
+        </FieldBox>
+        <FieldBox label="Title status" error={errors.titleStatus}>
+          <BoxSelect
+            value={data.titleStatus}
+            onChange={(e) => onChange({ titleStatus: e.target.value as WizardData["titleStatus"] })}
+          >
+            {TITLE_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {TITLE_LABELS[s]}
+              </option>
+            ))}
+          </BoxSelect>
         </FieldBox>
         <FieldBox label="MPG (optional)" error={errors.mpg} className="col-span-2 sm:col-span-1">
           <BoxInput
