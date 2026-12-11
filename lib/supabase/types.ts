@@ -31,6 +31,7 @@ export type Database = {
         Row: {
           id: string;
           full_name: string;
+          display_name: string | null;
           avatar_url: string | null;
           bio: string | null;
           phone: string | null;
@@ -53,6 +54,7 @@ export type Database = {
         Insert: {
           id: string;
           full_name: string;
+          display_name?: string | null;
           avatar_url?: string | null;
           bio?: string | null;
           phone?: string | null;
@@ -75,6 +77,7 @@ export type Database = {
         Update: {
           id?: string;
           full_name?: string;
+          display_name?: string | null;
           avatar_url?: string | null;
           bio?: string | null;
           phone?: string | null;

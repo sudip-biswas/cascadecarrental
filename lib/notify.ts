@@ -4,6 +4,7 @@ import { CHARGE_WINDOW_DAYS, CLAIM_WINDOW_DAYS, TOLL_WINDOW_DAYS } from "@/lib/c
 import { sendEmail } from "@/lib/email";
 import { messagePreview } from "@/lib/message-photos";
 import { CLOSED_ACCOUNT_NAME, formatCurrency, formatDateTime, formatRange } from "@/lib/utils";
+import { guestHostName } from "@/lib/host";
 
 export interface Notice {
   userId: string;
@@ -85,7 +86,7 @@ interface TripContext {
   total_cents: number;
   pickup_location: string;
   guest: { full_name: string } | null;
-  host: { full_name: string } | null;
+  host: { full_name: string; display_name: string | null } | null;
   vehicle: { make: string; model: string; location_address: string | null } | null;
 }
 
@@ -93,7 +94,7 @@ async function loadTrip(tripId: string): Promise<TripContext | null> {
   const { data } = await createAdminClient()
     .from("trips")
     .select(
-      "id, guest_id, host_id, starts_at, ends_at, total_cents, pickup_location, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name), vehicle:vehicles(make, model, location_address)"
+      "id, guest_id, host_id, starts_at, ends_at, total_cents, pickup_location, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name, display_name), vehicle:vehicles(make, model, location_address)"
     )
     .eq("id", tripId)
     .maybeSingle();
@@ -152,7 +153,7 @@ export async function notifyTrip(
   if (!trip) return;
   const car = trip.vehicle ? `${trip.vehicle.make} ${trip.vehicle.model}` : "car";
   const guest = first(trip.guest?.full_name, "Your guest");
-  const host = first(trip.host?.full_name, "Your host");
+  const host = guestHostName(trip.host, "Your host");
   const when = formatRange(trip.starts_at, trip.ends_at);
   const guestTrip = `/trips/${trip.id}`;
   const hostTrip = `/host/trips/${trip.id}`;
@@ -315,14 +316,15 @@ export async function notifyMessage(conversationId: string, senderId: string, bo
   const admin = createAdminClient();
   const { data: conv } = await admin
     .from("conversations")
-    .select("id, guest_id, host_id, trip_id, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name)")
+    .select("id, guest_id, host_id, trip_id, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name, display_name)")
     .eq("id", conversationId)
     .maybeSingle();
   if (!conv) return;
   const fromHost = senderId === conv.host_id;
   if (!fromHost && senderId !== conv.guest_id) return;
-  const sender = (fromHost ? conv.host : conv.guest) as { full_name: string } | null;
-  const name = first(sender?.full_name, fromHost ? "Your host" : "Your guest");
+  const name = fromHost
+    ? guestHostName(conv.host as { full_name: string; display_name: string | null } | null, "Your host")
+    : first((conv.guest as { full_name: string } | null)?.full_name, "Your guest");
   const userId = fromHost ? conv.guest_id : conv.host_id;
   const text = messagePreview({ body, photos: Array(photoCount).fill("") });
   await notify({

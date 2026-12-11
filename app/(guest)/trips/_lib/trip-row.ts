@@ -1,9 +1,10 @@
 import type { Trip } from "@/lib/supabase/types";
 import { CLOSED_ACCOUNT_NAME } from "@/lib/utils";
+import { guestHostName } from "@/lib/host";
 
 /** What the guest trip pages read for each trip. */
 export const TRIP_SELECT =
-  "*, vehicle:vehicles(id, make, model, year, trim, instant_book, location_name, location_lat, location_lng, distance_included_mi, vehicle_images(url, is_cover, position)), host:profiles!host_id(id, full_name)";
+  "*, vehicle:vehicles(id, make, model, year, trim, instant_book, location_name, location_lat, location_lng, distance_included_mi, vehicle_images(url, is_cover, position)), host:profiles!host_id(id, full_name, display_name)";
 
 export type TripRow = Trip & {
   vehicle: {
@@ -21,7 +22,7 @@ export type TripRow = Trip & {
     distance_included_mi: number;
     vehicle_images: { url: string; is_cover: boolean; position: number }[];
   } | null;
-  host: { id: string; full_name: string } | null;
+  host: { id: string; full_name: string; display_name: string | null } | null;
 };
 
 export function coverOf(trip: TripRow): string | null {
@@ -37,7 +38,7 @@ export function carName(trip: TripRow): string {
 
 export function hostFirstName(trip: TripRow): string {
   if (trip.host?.full_name === CLOSED_ACCOUNT_NAME) return CLOSED_ACCOUNT_NAME;
-  return trip.host?.full_name?.split(" ")[0] || "your host";
+  return guestHostName(trip.host, "your host");
 }
 
 /** Upcoming covers anything not finished or cancelled. */

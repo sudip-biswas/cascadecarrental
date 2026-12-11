@@ -27,7 +27,7 @@ const CHARGE_COLUMNS =
 const REVIEW_COLUMNS =
   "id, trip_id, kind, rating_overall, rating_cleanliness, rating_accuracy, rating_value, rating_maintenance, rating_communication, rating_convenience, issue_tags, body, host_reply, host_replied_at, created_at";
 
-type Named = { full_name: string | null } | null;
+type Named = { full_name: string | null; display_name?: string | null } | null;
 
 /**
  * Everything Cascade holds about one person, for their own download. The other
@@ -51,7 +51,7 @@ export async function loadAccountData(user: Pick<User, "id" | "email">) {
     all((from, to) =>
       admin
         .from("trips")
-        .select(`${TRIP_COLUMNS}, delivery_address, ${CAR}, host:profiles!host_id(full_name)`)
+        .select(`${TRIP_COLUMNS}, delivery_address, ${CAR}, host:profiles!host_id(full_name, display_name)`)
         .eq("guest_id", id)
         .order("created_at")
         .order("id")
@@ -123,17 +123,21 @@ export async function loadAccountData(user: Pick<User, "id" | "email">) {
   ]);
   if (preferences.error) throw preferences.error;
 
-  /** Swaps a joined profile for its first name. */
-  const named = (row: Record<string, unknown>, key: string, label: string) => {
+  /** Swaps a joined profile for its display name (host) or first name (others). */
+  const named = (row: Record<string, unknown>, key: string, label: string, useDisplayName = false) => {
     const { [key]: person, ...rest } = row;
-    return { ...rest, [label]: firstName((person as Named)?.full_name) };
+    const p = person as Named;
+    const name = useDisplayName
+      ? (p?.display_name ?? firstName(p?.full_name))
+      : firstName(p?.full_name);
+    return { ...rest, [label]: name };
   };
 
   return {
     exported_at: new Date().toISOString(),
     profile: { id, email: user.email ?? null, ...profile },
     trips: {
-      as_guest: asGuest.map((t) => named(t, "host", "host_name")),
+      as_guest: asGuest.map((t) => named(t, "host", "host_name", true)),
       as_host: asHost.map((t) => named(t, "guest", "guest_name")),
     },
     messages_sent: messages.map(({ photos, ...m }) => ({ ...m, photo_count: photos.length })),

@@ -24,6 +24,7 @@ import {
   type RateType,
 } from "@/lib/pricing";
 import { carPath } from "@/lib/site";
+import { guestHostName } from "@/lib/host";
 import { cn, formatCurrency, formatDateTime, formatPrice, formatRange, pluralize, toDateKey, zonedInstant } from "@/lib/utils";
 import { Container, Divider, Fact, Tile } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ export interface CheckoutVehicle extends DeliverySettings, DriverRules {
   instant_book: boolean;
   deposit_cents: number;
   vehicle_images: { url: string; is_cover: boolean; position: number }[];
-  host: { full_name: string } | null;
+  host: { full_name: string; display_name: string | null } | null;
 }
 
 interface Props {
@@ -425,7 +426,7 @@ function CheckoutLayout({
   const onCardElements = useCallback((e: StripeElements | null) => setCardElements(e), []);
   const lender = isPayOverTime(method) ? method : null;
 
-  const hostName = vehicle.host?.full_name?.split(" ")[0] || "the host";
+  const hostName = guestHostName(vehicle.host, "the host");
   const total = formatCurrency(pricing.totalCents);
   const cta = vehicle.instant_book ? `Book · ${total}` : `Request to book · ${total}`;
   const holdNote = vehicle.instant_book

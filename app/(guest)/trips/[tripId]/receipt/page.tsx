@@ -12,6 +12,7 @@ import { NO_INDEX } from "@/lib/site";
 import { PAID_WITH_LABEL, isPayOverTime } from "@/lib/pay-over-time";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { type TripRow, TRIP_SELECT, carName } from "../../_lib/trip-row";
+import { guestHostName } from "@/lib/host";
 import { CHARGE_LABEL, receiptLines, receiptNumber } from "./lines";
 import { PrintButton } from "./print-button";
 
@@ -137,7 +138,7 @@ export default async function ReceiptPage({ params }: PageProps<"/trips/[tripId]
           </div>
           <div>
             <dt className="text-[13px] font-semibold text-slate">Host</dt>
-            <dd className="font-bold">{trip.host?.full_name ?? "Your host"}</dd>
+            <dd className="font-bold">{guestHostName(trip.host, "Your host")}</dd>
           </div>
           <div>
             <dt className="text-[13px] font-semibold text-slate">Pick-up</dt>

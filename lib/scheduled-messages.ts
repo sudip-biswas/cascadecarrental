@@ -6,6 +6,7 @@ import { AIRPORT } from "@/lib/pricing";
 import { absoluteUrl } from "@/lib/site";
 import { formatDay, formatTime } from "@/lib/utils";
 import { fillVariables, type TripType } from "@/components/messaging/scheduled/options";
+import { guestHostName } from "@/lib/host";
 
 export * from "@/components/messaging/scheduled/options";
 
@@ -231,7 +232,7 @@ interface SendTrip {
   pickup_location: string;
   delivery_address: string | null;
   guest: { full_name: string } | null;
-  host: { full_name: string } | null;
+  host: { full_name: string; display_name: string | null } | null;
   vehicle: { make: string; model: string; license_plate: string | null; location_address: string | null } | null;
 }
 
@@ -241,7 +242,7 @@ function tripValues(trip: SendTrip): Record<string, string> {
   const car = trip.vehicle ? `${trip.vehicle.make} ${trip.vehicle.model}` : "car";
   return {
     GuestName: first(trip.guest?.full_name, "there"),
-    HostName: first(trip.host?.full_name, "your host"),
+    HostName: guestHostName(trip.host, "your host"),
     CarName: car,
     LicensePlate: trip.vehicle?.license_plate ?? "",
     TripStartDate: formatDay(trip.starts_at),
@@ -307,7 +308,7 @@ export async function sendDueScheduledMessages(scope: { userId?: string; tripId?
   const { data: tripRows } = await admin
     .from("trips")
     .select(
-      "id, guest_id, host_id, status, payment_status, starts_at, ends_at, pickup_location, delivery_address, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name), vehicle:vehicles(make, model, license_plate, location_address)"
+      "id, guest_id, host_id, status, payment_status, starts_at, ends_at, pickup_location, delivery_address, guest:profiles!guest_id(full_name), host:profiles!host_id(full_name, display_name), vehicle:vehicles(make, model, license_plate, location_address)"
     )
     .in("id", [...new Set(due.map((d) => d.trip_id))]);
   const trips = new Map(((tripRows ?? []) as unknown as SendTrip[]).map((t) => [t.id, t]));
@@ -352,7 +353,7 @@ export async function sendDueScheduledMessages(scope: { userId?: string; tripId?
       if (error) throw error;
       await admin.from("scheduled_messages").update({ message_id: message.id }).eq("id", item.id);
 
-      const host = first(trip.host?.full_name, "Your host");
+      const host = guestHostName(trip.host, "Your host");
       await notify({
         userId: trip.guest_id,
         kind: "message",

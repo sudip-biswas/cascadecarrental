@@ -54,6 +54,7 @@ import { fuelLabel, typeLabel } from "@/components/search/categories";
 import { daysBetween, readDates, type DateKey } from "@/components/search/dates";
 import { coverImage, firstName } from "@/components/search/vehicle";
 import type { RateType } from "@/lib/pricing";
+import { guestHostName } from "@/lib/host";
 
 export const instant = false;
 
@@ -61,7 +62,7 @@ type CarRow = PublicVehicle & {
   vehicle_images: VehicleImage[];
   vehicle_features: { category: string; feature: string }[];
   vehicle_extras: { name: string; active: boolean; position: number }[];
-  host: { id: string; full_name: string; avatar_url: string | null; host_since: string | null; top_host: boolean } | null;
+  host: { id: string; full_name: string; display_name: string | null; avatar_url: string | null; host_since: string | null; top_host: boolean } | null;
   persona: { id: string; name: string; avatar_url: string | null; host_since: string | null; bio: string | null; trip_count: number; rating: number | null; rating_count: number } | null;
 };
 
@@ -75,7 +76,7 @@ type ReviewRow = {
 };
 
 const CAR_SELECT =
-  `${VEHICLE_PUBLIC}, min_age, young_driver_fee_cents, delivery_enabled, airport_delivery_fee_cents, vehicle_images(*), vehicle_features(category, feature), vehicle_extras(name, active, position), host:profiles!host_id(id, full_name, avatar_url, host_since, top_host), persona:host_personas!persona_id(id, name, avatar_url, host_since, bio, trip_count, rating, rating_count)`;
+  `${VEHICLE_PUBLIC}, min_age, young_driver_fee_cents, delivery_enabled, airport_delivery_fee_cents, vehicle_images(*), vehicle_features(category, feature), vehicle_extras(name, active, position), host:profiles!host_id(id, full_name, display_name, avatar_url, host_since, top_host), persona:host_personas!persona_id(id, name, avatar_url, host_since, bio, trip_count, rating, rating_count)`;
 
 /** Shared by the page and its metadata, so the car is read once per request. */
 const getCar = cache(async (id: string) => {
@@ -102,7 +103,7 @@ export async function generateMetadata({ params }: PageProps<"/cars/[vehicleId]"
   if (!car) return { title: "Car not found", ...NO_INDEX };
 
   const title = `${car.year} ${car.make} ${car.model} for rent in ${car.location_name}`;
-  const host = firstName(car.host?.full_name);
+  const host = car.host?.display_name ?? firstName(car.host?.full_name);
   const today = toDateKey(new Date());
   const todayCents = (await loadDailyPrices(car.id, today, addDays(today, 1)))[today] ?? car.daily_rate_cents;
   const description = `Rent this ${car.year} ${car.make} ${car.model}${host ? ` from ${host}` : ""} in ${car.location_name}. ${summary(car, todayCents)}`;
@@ -374,8 +375,7 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
   const { data: favorite } = await favoriteQ;
 
   const name = `${car.make} ${car.model}`;
-  const displayName = car.persona?.name ?? car.host?.full_name;
-  const host = firstName(displayName) ?? "the host";
+  const host = car.persona?.name ?? guestHostName(car.host, "the host");
   const hostSince = car.persona?.host_since ?? car.host?.host_since;
   const hostAvatar = car.persona?.avatar_url ?? car.host?.avatar_url ?? null;
   const hostBio = car.persona?.bio ?? null;
