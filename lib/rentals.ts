@@ -67,7 +67,7 @@ export const RENTAL_PAGES: RentalPage[] = [
     faq: [
       {
         q: "Can I pick up the car at the airport?",
-        a: "Yes. We meet you at the car at the DoubleTree by Hilton SeaTac (18740 International Blvd, SeaTac, WA 98188) — a short walk from the terminal. Or add airport delivery at checkout and we'll have it waiting in the airport parking garage.",
+        a: "Yes. We deliver free to SeaTac Airport and nearby hotels — we meet you at the car. Book your trip, then text us when you land and we confirm your exact pickup spot. No rental counter, no shuttle, no queue.",
       },
       {
         q: "What time do I pick up and return the car?",
@@ -88,7 +88,7 @@ export const RENTAL_PAGES: RentalPage[] = [
       "Long-term car rental in Seattle with automatic monthly discounts up to 30%, 6,000 miles included per month, and no rental counter. Book 30 days or more and the monthly rate is shown before you pay.",
     intro: [
       "Staying a while, between cars, relocating, or waiting on a repair? Book 30 days or more and the monthly discount — up to 30% — applies automatically. No code, nothing to ask for.",
-      "The discounted total, including tax, is shown before you pay. Pick up at the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac — we meet you at the car.",
+      "The discounted total, including tax, is shown before you pay. Free delivery to SeaTac Airport and nearby hotels — we confirm your exact spot after you book.",
     ],
     filters: { weekDiscount: true },
     search: { discount: "week" },
@@ -111,7 +111,7 @@ export const RENTAL_PAGES: RentalPage[] = [
       },
       {
         q: "Where do I pick the car up?",
-        a: "At the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac; we meet you at the car. Pickup and return are between 8 AM and 11 PM.",
+        a: "Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. We confirm your exact spot after you book. Pickup and return are between 8 AM and 11 PM.",
       },
       {
         q: "Can I cancel a long rental?",
@@ -221,7 +221,7 @@ export const RENTING_FAQ: Faq[] = [
   },
   {
     q: "Where do I pick up the car?",
-    a: "We meet you at the DoubleTree by Hilton Seattle Airport, 18740 International Blvd, SeaTac WA 98188. Text us when you land — we'll have your car waiting. Return to the same spot.",
+    a: "Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. Text us when you land and we confirm your exact pickup spot. No rental counter, no shuttle, no queue.",
   },
   {
     q: "Is Cascade a real rental company?",
@@ -237,7 +237,7 @@ export const RENTING_FAQ: Faq[] = [
   },
   {
     q: "Where exactly do I pick up at Sea-Tac?",
-    a: "DoubleTree by Hilton Seattle Airport, 18740 International Blvd, SeaTac WA 98188. We meet you at the car — no rental counter. Text your flight number when you land and we'll be ready.",
+    a: "We deliver free to SeaTac Airport and nearby hotels — no rental counter. Text your flight number when you land and we confirm your exact spot.",
   },
 ];
 

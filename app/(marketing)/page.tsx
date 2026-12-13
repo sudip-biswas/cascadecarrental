@@ -64,7 +64,7 @@ const STEPS = [
   {
     icon: MapPin,
     title: "Meet us at the car",
-    body: "We're at the DoubleTree by Hilton SeaTac with your car and keys — no counter, no queue.",
+    body: "Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. We confirm your exact spot after you book.",
   },
   {
     icon: Route,
@@ -89,7 +89,7 @@ const BENEFITS = [
   {
     icon: PlaneLanding,
     title: "Easy airport pickup",
-    body: "We meet you at the car — DoubleTree by Hilton SeaTac. No counter, no shuttle, no queue.",
+    body: "Free delivery to SeaTac Airport and nearby hotels. No counter, no shuttle — we confirm your exact pickup spot after you book.",
   },
   {
     icon: BadgeCheck,

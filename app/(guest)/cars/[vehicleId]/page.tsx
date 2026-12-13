@@ -519,17 +519,8 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
             <span className="text-base font-bold">{car.location_name}</span>
           </span>
           <p className="text-[15px]">
-            We meet you at the{" "}
-            <a
-              href="https://maps.google.com/?q=18740+International+Blvd+SeaTac+WA"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold underline"
-            >
-              DoubleTree by Hilton Seattle Airport
-            </a>
-            , 18740 International Blvd, SeaTac WA 98188.{" "}
-            Text us when you land — we&apos;ll have your car waiting. Return to the same spot.
+            Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. No rental counter.{" "}
+            Text us when you land and we confirm your exact pickup spot.
           </p>
         </Tile>
       </div>

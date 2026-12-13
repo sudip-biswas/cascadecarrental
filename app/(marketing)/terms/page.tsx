@@ -71,10 +71,9 @@ export default function TermsPage() {
 
         <h2>8. Pick-Up and Return</h2>
         <p>
-          Vehicles are picked up and returned at one of two locations near Seattle-Tacoma
-          International Airport: the <strong>SeaTac Airport parking garage</strong> or the{" "}
-          <strong>DoubleTree by Hilton Seattle Airport, 18740 International Blvd, SeaTac WA 98188</strong>.
-          We confirm your exact spot after booking — text us when you land and we meet you at the car.
+          Vehicles are picked up and returned near Seattle-Tacoma International Airport. We deliver
+          free to <strong>SeaTac Airport and nearby hotels</strong> — we confirm your exact spot after
+          booking. Text us when you land and we meet you at the car.
           A one-hour grace period applies to late returns; after that a late fee applies as
           described in the Rules of the Road.
         </p>

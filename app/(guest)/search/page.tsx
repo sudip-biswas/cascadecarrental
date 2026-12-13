@@ -270,7 +270,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </span>
         <span className="flex flex-col gap-0.5">
           <span className="text-[17px] font-extrabold">Pickup is easy — we meet you at the car</span>
-          <span className="text-[15px] leading-snug opacity-70">We deliver to the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac. No rental counter, no shuttle, no queue — text us when you land and your car is waiting.</span>
+          <span className="text-[15px] leading-snug opacity-70">Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. No rental counter, no shuttle, no queue — text us when you land and we confirm your exact spot.</span>
         </span>
       </Tile>
       {dateless && (

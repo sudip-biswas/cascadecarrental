@@ -153,7 +153,7 @@ export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, curren
           </span>
           <span className="flex flex-col gap-0.5">
             <span className="text-[17px] font-extrabold">Pickup is easy — we meet you at the car</span>
-            <span className="text-[15px] leading-snug opacity-70">We deliver to the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac. No rental counter, no shuttle, no queue — text us when you land and your car is waiting.</span>
+            <span className="text-[15px] leading-snug opacity-70">Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. No rental counter, no shuttle, no queue — text us when you land and we confirm your exact spot.</span>
           </span>
         </Tile>
 
@@ -217,8 +217,8 @@ export function RentalLanding({ crumbs, h1, intro, cars, searchHref, faq, curren
                 },
                 {
                   n: "3",
-                  head: "Pick up at SeaTac or the DoubleTree",
-                  body: "We meet you at the SeaTac Airport parking garage or the DoubleTree by Hilton SeaTac. Pickup and return 8 AM – 11 PM.",
+                  head: "Pick up at SeaTac Airport or a nearby hotel",
+                  body: "Free delivery — we confirm your exact spot after you book. Text us when you land and we meet you at the car. Pickup and return 8 AM – 11 PM.",
                 },
               ].map((step) => (
                 <li key={step.n} className="flex flex-col gap-3 rounded-[22px] bg-white p-5">

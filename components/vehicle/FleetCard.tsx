@@ -16,7 +16,7 @@ export function FleetCard({ messageHref }: { messageHref: string | null }) {
         <span className="font-display text-[22px] font-extrabold sm:text-[24px]">Cascade Fleet LLC</span>
         <span className="text-[14px] text-slate">Licensed rental fleet · WA #R64728 · Sea-Tac Airport</span>
         <p className="mt-1 text-[15px] text-slate">
-          We meet you at the DoubleTree by Hilton SeaTac with your car and keys — no counter, no queue.{" "}
+          Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. No counter, no queue.{" "}
           <a href="tel:+16502724085" className="font-semibold hover:underline">
             (650) 272-4085
           </a>

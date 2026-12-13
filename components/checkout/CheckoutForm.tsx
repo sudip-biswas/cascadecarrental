@@ -713,7 +713,7 @@ function CheckoutLayout({
           </div>
           <p className="flex items-start gap-2 text-[13px] leading-snug text-slate">
             <MapPin className="mt-px size-4 shrink-0" strokeWidth={1.75} />
-            SeaTac Airport parking garage or DoubleTree by Hilton SeaTac. We meet you at the car — no counter, no shuttle.
+            Free delivery to SeaTac Airport and nearby hotels — we meet you at the car. We confirm your exact spot after booking.
           </p>
 
           <Breakdown pricing={pricing} plan={plan} deliveryLabel={deliveryLabel} />
