@@ -17,6 +17,15 @@ const usdWhole = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 0,
 });
 const dateKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
+const seattlePartsFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 const offsetFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: TIME_ZONE,
   timeZoneName: "longOffset",
@@ -95,6 +104,12 @@ export function zonedInstant(dateKey: string, time = HANDOVER_TIME): Date {
       .find((p) => p.type === "timeZoneName")
       ?.value.replace("GMT", "") || "+00:00";
   return new Date(`${dateKey}T${time}:00${offset}`);
+}
+
+/** The Seattle calendar date and wall-clock time of an instant: { key: "2026-10-18", time: "10:00" }. */
+export function seattleParts(instant: Date): { key: string; time: string } {
+  const p = Object.fromEntries(seattlePartsFormat.formatToParts(instant).map((x) => [x.type, x.value]));
+  return { key: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
 export function pluralize(count: number, singular: string, plural?: string): string {

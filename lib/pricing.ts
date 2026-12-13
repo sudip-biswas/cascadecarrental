@@ -1,3 +1,5 @@
+import { seattleParts } from "@/lib/utils";
+
 const TAX_RATE = 0.109; // ~10.9% blended tax rate
 
 export type ProtectionPlan = "basic" | "standard" | "premium";
@@ -288,12 +290,19 @@ export function computePricing(input: PricingInput): PricingResult {
 }
 
 /**
- * Days billed for a trip. Handovers are at the same wall-clock time, so this
- * rounds: a night across a clock change is 23 or 25 hours, still one day.
+ * Days billed for a trip, counted in Seattle wall-clock days.
+ * Any partial day (return time later than pickup time on the last calendar day)
+ * bills in full. A same-time round-trip across a DST clock change stays 1 day
+ * regardless of the real-hour difference (23h spring / 25h fall).
+ * Minimum 1 day.
  */
 export function tripDays(startsAt: string | Date, endsAt: string | Date): number {
-  const ms = new Date(endsAt).getTime() - new Date(startsAt).getTime();
-  return Math.max(1, Math.round(ms / 86_400_000));
+  const start = seattleParts(new Date(startsAt));
+  const end = seattleParts(new Date(endsAt));
+  const dateDiff = Math.round(
+    (Date.parse(`${end.key}T00:00:00Z`) - Date.parse(`${start.key}T00:00:00Z`)) / 86_400_000
+  );
+  return Math.max(1, dateDiff + (end.time > start.time ? 1 : 0));
 }
 
 export function hostEarningsCents(subtotalCents: number): number {

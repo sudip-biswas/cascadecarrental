@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, Vehicle } from "@/lib/supabase/types";
 import { tripDays } from "@/lib/pricing";
-import { TIME_ZONE, pluralize } from "@/lib/utils";
+import { TIME_ZONE, pluralize, seattleParts } from "@/lib/utils";
 
 /**
  * The rules a trip has to meet before it can be booked: the car's notice,
@@ -88,21 +88,6 @@ export async function loadTripRules(client: Client, vehicleId: string): Promise<
   return { ...rules, hours: await loadHostHours(client, host_id) };
 }
 
-const partsFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-/** The Seattle date and wall-clock time of an instant: { key: "2026-10-18", time: "10:00" }. */
-export function seattleParts(instant: Date): { key: string; time: string } {
-  const p = Object.fromEntries(partsFormat.formatToParts(instant).map((x) => [x.type, x.value]));
-  return { key: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
-}
 
 /** 0 for Sunday. */
 export function weekdayOf(key: string): number {
