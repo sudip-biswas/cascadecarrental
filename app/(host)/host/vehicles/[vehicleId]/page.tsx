@@ -187,7 +187,7 @@ export default async function HostCarPage({ params }: PageProps<"/host/vehicles/
               Edit
             </Link>
           </div>
-          <Row label="Trip length" value={`${car.min_trip_days} to ${pluralize(car.max_trip_days, "day")}`} />
+          <Row label="Trip length" value={car.max_trip_days === 0 ? `${pluralize(car.min_trip_days, "day")} – No limit` : `${pluralize(car.min_trip_days, "day")} – ${pluralize(car.max_trip_days, "day")}`} />
           <Row label="Notice" value={car.advance_notice_hours ? pluralize(car.advance_notice_hours, "hour") : "None"} />
           <Row label="Time between trips" value={formatBuffer(car.trip_buffer_hours)} />
           {car.weekend_min_two_days && <Row label="Weekends" value="2-day minimum" />}

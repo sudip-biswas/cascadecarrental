@@ -17,7 +17,7 @@ import {
 import { BUFFER_OPTIONS, formatBuffer } from "@/lib/trip-rules";
 
 const MIN_OPTIONS = [1, 2, 3, 4, 5, 7, 14, 21, 30];
-const MAX_OPTIONS = [0, 3, 5, 7, 14, 21, 30, 90];
+const MAX_OPTIONS = [0, 3, 5, 7, 14, 21, 30, 90, 120, 180, 270, 365];
 
 function formatTripDays(days: number): string {
   if (days === 0) return "No limit";
@@ -26,6 +26,10 @@ function formatTripDays(days: number): string {
   if (days === 21) return "3 weeks";
   if (days === 30) return "1 month";
   if (days === 90) return "3 months";
+  if (days === 120) return "4 months";
+  if (days === 180) return "6 months";
+  if (days === 270) return "9 months";
+  if (days === 365) return "1 year";
   return days === 1 ? "1 day" : `${days} days`;
 }
 

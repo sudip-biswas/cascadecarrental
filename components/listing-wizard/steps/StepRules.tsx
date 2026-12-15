@@ -52,7 +52,7 @@ export function StepRules({ data, errors, onChange }: Props) {
             label="shortest trip"
             value={data.minTripDays}
             min={1}
-            max={Math.min(LIMITS.minTripMax, data.maxTripDays)}
+            max={data.maxTripDays === 0 ? LIMITS.minTripMax : Math.min(LIMITS.minTripMax, data.maxTripDays)}
             onChange={(minTripDays) => onChange({ minTripDays })}
           />
         </RuleRow>
@@ -62,6 +62,7 @@ export function StepRules({ data, errors, onChange }: Props) {
             value={data.maxTripDays}
             min={data.minTripDays}
             max={LIMITS.maxTripMax}
+            noLimit
             onChange={(maxTripDays) => onChange({ maxTripDays })}
           />
         </RuleRow>

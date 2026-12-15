@@ -206,9 +206,10 @@ export function NoticeSelect({
   );
 }
 
-export const formatDays = (days: number) => pluralize(days, "day");
+export const formatDays = (days: number) => days === 0 ? "No limit" : pluralize(days, "day");
 
 function formatDayOption(d: number) {
+  if (d === 0) return "No limit";
   if (d === 365) return "1 year";
   if (d % 30 === 0 && d >= 30) return pluralize(d / 30, "month");
   if (d % 7 === 0 && d >= 7) return pluralize(d / 7, "week");
@@ -227,16 +228,20 @@ export function DaysSelect({
   min,
   max,
   label,
+  noLimit,
   onChange,
 }: {
   value: number;
   min: number;
   max: number;
   label: string;
+  /** When true, prepends a "No limit" (0) option to the select. */
+  noLimit?: boolean;
   onChange: (days: number) => void;
 }) {
   const base = daysOptions(min, max);
-  const options = base.includes(value) ? base : [...base, value].sort((a, b) => a - b);
+  const withValue = base.includes(value) ? base : [...base, value].sort((a, b) => a - b);
+  const options = noLimit ? [0, ...withValue.filter((d) => d !== 0)] : withValue;
   return (
     <select
       aria-label={label}

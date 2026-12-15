@@ -53,13 +53,13 @@ const schema = z
     distanceIncludedMi: z.number().int().min(0).max(LIMITS.milesMax).default(200),
     extraMileFeeCents: z.number().int().min(0).max(LIMITS.extraMileMaxCents).default(20),
     minTripDays: z.number().int().min(1).max(LIMITS.minTripMax).default(1),
-    maxTripDays: z.number().int().min(1).max(LIMITS.maxTripMax).default(DEFAULT_MAX_TRIP_DAYS),
+    maxTripDays: z.number().int().min(0).max(LIMITS.maxTripMax).default(DEFAULT_MAX_TRIP_DAYS),
     advanceNoticeHours: z.number().int().min(0).max(LIMITS.noticeMaxHours).default(1),
     instantBook: z.boolean().default(true),
     /** In display order. The first one is the cover. */
     images: z.array(z.object({ url: z.string().url() })).max(LIMITS.photosMax).default([]),
   })
-  .refine((v) => v.maxTripDays >= v.minTripDays, {
+  .refine((v) => v.maxTripDays === 0 || v.maxTripDays >= v.minTripDays, {
     message: "Longest trip can't be shorter than the shortest",
     path: ["maxTripDays"],
   });

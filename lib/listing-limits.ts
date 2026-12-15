@@ -19,8 +19,8 @@ export const LIMITS = {
   photoMaxBytes: 10 * 1024 * 1024,
 } as const;
 
-/** The longest trip a new car takes: three months, so monthly rentals fit. The column default matches. */
-export const DEFAULT_MAX_TRIP_DAYS = 90;
+/** The longest trip a new car accepts: 0 = No limit (codebase convention). The column default matches. */
+export const DEFAULT_MAX_TRIP_DAYS = 0;
 
 /** Eligibility rules enforced on new listings only. Existing cars are grandfathered. */
 export const ELIGIBILITY = {

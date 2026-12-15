@@ -6,10 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CalendarDays } from "lucide-react";
 import { DAYS_PER_MONTH } from "@/lib/pricing";
 import { cn, formatDay, zonedInstant } from "@/lib/utils";
-import { addDays, keyToLocalDate, localDateToKey, todayKey, type DateKey } from "./dates";
-
-const MIN_MONTHS = 1;
-const MAX_MONTHS = 6;
+import { MONTH_OPTIONS, addDays, keyToLocalDate, localDateToKey, todayKey, type DateKey } from "./dates";
 
 interface Props {
   from?: DateKey;
@@ -25,9 +22,17 @@ export function MonthlyDatesPicker({ from, months, onChange, className }: Props)
   const until = from ? addDays(from, months * DAYS_PER_MONTH) : undefined;
 
   function step(delta: number) {
-    const next = Math.min(MAX_MONTHS, Math.max(MIN_MONTHS, months + delta));
+    const idx = MONTH_OPTIONS.indexOf(months as (typeof MONTH_OPTIONS)[number]);
+    const nextIdx = Math.min(MONTH_OPTIONS.length - 1, Math.max(0, idx + delta));
+    const next = MONTH_OPTIONS[nextIdx];
     if (next !== months) onChange(from, next);
   }
+
+  const monthIdx = MONTH_OPTIONS.indexOf(months as (typeof MONTH_OPTIONS)[number]);
+  const prevMonth1 = MONTH_OPTIONS[monthIdx - 1];
+  const prevMonth2 = MONTH_OPTIONS[monthIdx - 2];
+  const nextMonth1 = MONTH_OPTIONS[monthIdx + 1];
+  const nextMonth2 = MONTH_OPTIONS[monthIdx + 2];
 
   return (
     <div className={cn("flex w-full flex-col items-center gap-3 py-5", className)}>
@@ -40,16 +45,16 @@ export function MonthlyDatesPicker({ from, months, onChange, className }: Props)
       <div className="flex items-center gap-3">
         {/* Ghost numbers left */}
         <div className="flex items-baseline gap-1" aria-hidden>
-          {months - 2 >= MIN_MONTHS ? (
+          {prevMonth2 !== undefined ? (
             <span className="w-6 select-none text-center text-[26px] font-extrabold text-ink opacity-10">
-              {months - 2}
+              {prevMonth2}
             </span>
           ) : (
             <span className="w-6" />
           )}
-          {months - 1 >= MIN_MONTHS ? (
+          {prevMonth1 !== undefined ? (
             <span className="w-8 select-none text-center text-[38px] font-extrabold text-ink opacity-[0.22]">
-              {months - 1}
+              {prevMonth1}
             </span>
           ) : (
             <span className="w-8" />
@@ -60,7 +65,7 @@ export function MonthlyDatesPicker({ from, months, onChange, className }: Props)
         <button
           type="button"
           onClick={() => step(-1)}
-          disabled={months <= MIN_MONTHS}
+          disabled={monthIdx <= 0}
           aria-label="Fewer months"
           className="flex size-11 items-center justify-center rounded-full border-2 border-line text-[22px] font-bold text-ink transition-colors hover:border-slate active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
         >
@@ -80,7 +85,7 @@ export function MonthlyDatesPicker({ from, months, onChange, className }: Props)
         <button
           type="button"
           onClick={() => step(1)}
-          disabled={months >= MAX_MONTHS}
+          disabled={monthIdx >= MONTH_OPTIONS.length - 1}
           aria-label="More months"
           className="flex size-11 items-center justify-center rounded-full border-2 border-line text-[22px] font-bold text-ink transition-colors hover:border-slate active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
         >
@@ -89,16 +94,16 @@ export function MonthlyDatesPicker({ from, months, onChange, className }: Props)
 
         {/* Ghost numbers right */}
         <div className="flex items-baseline gap-1" aria-hidden>
-          {months + 1 <= MAX_MONTHS ? (
+          {nextMonth1 !== undefined ? (
             <span className="w-8 select-none text-center text-[38px] font-extrabold text-ink opacity-[0.22]">
-              {months + 1}
+              {nextMonth1}
             </span>
           ) : (
             <span className="w-8" />
           )}
-          {months + 2 <= MAX_MONTHS ? (
+          {nextMonth2 !== undefined ? (
             <span className="w-6 select-none text-center text-[26px] font-extrabold text-ink opacity-10">
-              {months + 2}
+              {nextMonth2}
             </span>
           ) : (
             <span className="w-6" />

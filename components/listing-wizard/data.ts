@@ -152,7 +152,7 @@ export function validateStep(step: StepIndex, d: WizardData): Errors {
   }
   if (step === 3) {
     if (!d.locationName.trim()) e.locationName = "Say where guests pick up.";
-    if (d.maxTripDays < d.minTripDays) e.maxTripDays = "Longest trip can't be shorter than the shortest.";
+    if (d.maxTripDays !== 0 && d.maxTripDays < d.minTripDays) e.maxTripDays = "Longest trip can't be shorter than the shortest.";
   }
   if (step === 4 && !d.attested) {
     e.attested = "Check all five boxes to confirm your car meets Cascade's eligibility requirements.";

@@ -55,8 +55,8 @@ export function readDates(
   return { from, until };
 }
 
-/** The month counts a monthly search offers. Three fits the longest trip a car takes by default. */
-export const MONTH_OPTIONS = [1, 2, 3] as const;
+/** The month counts a monthly search offers. Covers short, medium, and long-term rentals. */
+export const MONTH_OPTIONS = [1, 2, 3, 6, 12] as const;
 
 /** A start date and a count of 30-day months from the URL, as the dates they cover. */
 export function readMonths(
