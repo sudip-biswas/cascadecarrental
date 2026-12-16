@@ -121,7 +121,7 @@ export function LicenceCheck({ status, error, name, hasBirthday, leadClassName =
               {!hasBirthday && (
                 <label className="flex flex-col gap-1.5">
                   <span className="text-[14px] font-semibold">Date of birth, as on your licence</span>
-                  <Input type="date" required max={toDateKey(new Date())} value={birthday} onChange={(e) => setBirthday(e.target.value)} />
+                  <Input type="date" required max={toDateKey(new Date())} defaultValue={birthday} onChange={(e) => setBirthday(e.target.value)} onBlur={(e) => setBirthday(e.target.value)} />
                 </label>
               )}
               {problem && <p className="rounded-[14px] bg-error-soft px-3 py-2 text-sm font-semibold text-error">{problem}</p>}

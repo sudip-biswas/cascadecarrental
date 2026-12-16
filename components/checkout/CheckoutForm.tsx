@@ -265,11 +265,16 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
                 <span className="text-[13px] font-semibold text-slate">Date of birth <span aria-hidden="true" className="text-error">*</span></span>
                 <Input
                   type="date"
-                  value={dateOfBirth ?? ""}
+                  defaultValue={dateOfBirth ?? ""}
                   max={toDateKey(new Date())}
                   onChange={(e) => setDateOfBirth(e.target.value || null)}
+                  onBlur={(e) => setDateOfBirth(e.target.value || null)}
                   aria-label="Date of birth"
+                  aria-invalid={!check.ok && check.reason === "needs_dob"}
                 />
+                {!check.ok && check.reason === "needs_dob" && (
+                  <p className="text-[13px] font-semibold text-error">Add your date of birth to book this car.</p>
+                )}
               </label>
             )}
           </div>

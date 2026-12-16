@@ -74,9 +74,10 @@ export function DriverSection({
           <div className="flex flex-wrap gap-2">
             <Input
               type="date"
-              value={value}
+              defaultValue={value}
               max={toDateKey(new Date())}
               onChange={(e) => setValue(e.target.value)}
+              onBlur={(e) => setValue(e.target.value)}
               aria-label="Date of birth"
               aria-invalid={!!error}
               className="w-auto flex-[1_1_200px]"
