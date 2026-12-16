@@ -1,14 +1,18 @@
--- Airport pickup options: a scheduled message sent 5 minutes after every
--- airport delivery booking, so the guest can choose their preferred spot.
+-- Airport pickup options: sent immediately after every booking so the guest
+-- can choose their preferred pickup spot.
 --
 -- Creates one template per host that owns at least one vehicle.
 -- Idempotent: NOT EXISTS on (host_id, name) means re-running adds nothing.
 --
--- trip_type = 'airport_delivery': matchesTripType returns true when
---   pickup_spot_kind = 'airport' (modern bookings) or, for trips booked
---   before that column was added, delivery_address = AIRPORT.name. Both
---   cover the fleet's standard SeaTac airport pickup. Trips with
---   pickup_spot_kind = 'car' or 'home' (home/local pickup) are excluded.
+-- offset_minutes = 0: there is no frequent dispatcher — the Vercel cron runs
+-- once a day, and messages otherwise post only on page loads or the booking
+-- event itself (syncTripMessagesLater with sendDue:true). Offset 0 is due at
+-- approval and posts immediately in that same booking-event pass.
+--
+-- trip_type = 'all': checkout defaults to the car's own spot
+-- (pickup_spot_kind='car'), which matchesTripType excludes from both
+-- airport_delivery and any_delivery. 'all' is the only value that reaches the
+-- standard SeaTac booking. Sudip's decision (Dec 16, 2026).
 
 insert into public.message_templates
   (host_id, name, body, event, offset_minutes, direction, trip_type, vehicle_ids, active)
@@ -39,9 +43,9 @@ All of these are free for you. Just reply with the number you'd like — we'll p
 
 Thanks again, and message us anytime if you have questions!$$,
   'booked',
-  5,
+  0,
   'after',
-  'airport_delivery',
+  'all',
   null,
   true
 from public.vehicles v
