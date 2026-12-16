@@ -7,8 +7,8 @@
 -- Idempotent: NOT EXISTS guard makes it safe to re-run.
 -- VINs from Sudip's fleet sheet, Dec 16 2026.
 
-insert into public.vehicle_features (vehicle_id, feature)
-select v.id, 'All-wheel drive'
+insert into public.vehicle_features (vehicle_id, category, feature)
+select v.id, 'Drivetrain', 'All-wheel drive'
 from public.vehicles v
 where v.vin in (
   '2HNYD2H36DH503612',
