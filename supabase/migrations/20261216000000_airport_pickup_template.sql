@@ -9,10 +9,10 @@
 -- event itself (syncTripMessagesLater with sendDue:true). Offset 0 is due at
 -- approval and posts immediately in that same booking-event pass.
 --
--- trip_type = 'all': checkout defaults to the car's own spot
--- (pickup_spot_kind='car'), which matchesTripType excludes from both
--- airport_delivery and any_delivery. 'all' is the only value that reaches the
--- standard SeaTac booking. Sudip's decision (Dec 16, 2026).
+-- trip_type = 'airport_delivery': fires only when pickup_spot_kind='airport'
+-- (modern bookings) or delivery_address=AIRPORT.name (legacy). Standard
+-- "car"-spot bookings are excluded — accepted consequence. Sudip's explicit
+-- decision, Dec 16, 2026.
 
 insert into public.message_templates
   (host_id, name, body, event, offset_minutes, direction, trip_type, vehicle_ids, active)
@@ -45,7 +45,7 @@ Thanks again, and message us anytime if you have questions!$$,
   'booked',
   0,
   'after',
-  'all',
+  'airport_delivery',
   null::uuid[],
   true
 from public.vehicles v
