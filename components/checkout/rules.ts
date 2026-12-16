@@ -10,7 +10,7 @@ export interface DriverRules {
 
 export type DriverCheck =
   | { ok: true; age: number | null; youngDriverDailyCents: number }
-  | { ok: false; reason: "needs_dob" | "too_young"; message: string };
+  | { ok: false; reason: "too_young"; message: string };
 
 /** Whole years old on the pick-up day ("2026-10-18", Pacific). */
 export function ageAtPickup(dateOfBirth: string, from: string): number {
@@ -25,9 +25,7 @@ export function needsAge(car: DriverRules): boolean {
 /** Whether this driver can take the car, and the young driver fee per day if any. */
 export function driverCheck(car: DriverRules, dateOfBirth: string | null, from: string): DriverCheck {
   if (!dateOfBirth) {
-    return needsAge(car)
-      ? { ok: false, reason: "needs_dob", message: "Add your date of birth to book this car." }
-      : { ok: true, age: null, youngDriverDailyCents: 0 };
+    return { ok: true, age: null, youngDriverDailyCents: 0 };
   }
   const age = ageAtPickup(dateOfBirth, from);
   if (age < car.min_age) {

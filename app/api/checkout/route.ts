@@ -240,7 +240,7 @@ export async function POST(req: Request) {
     return fail("Verify your driver's license on your profile before you book.", 403);
   }
   const driver = driverCheck(vehicle, profile.date_of_birth, from);
-  if (!driver.ok) return fail(driver.message, driver.reason === "needs_dob" ? 400 : 403);
+  if (!driver.ok) return fail(driver.message, 403);
 
   // Extras are priced from the car's list, never from the request.
   let extras: ExtraLine[] = [];

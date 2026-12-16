@@ -219,11 +219,8 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
     <>
       {driver ? (
         <DriverSection
-          car={vehicle}
           check={check}
           licenseRequired={driver.licenseRequired}
-          userId={driver.userId}
-          onDateOfBirth={setDateOfBirth}
         />
       ) : (
         <Section icon={<User />} iconTone="bg-mint" title="Contact info">
@@ -262,7 +259,7 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
             </label>
             {needsAge(vehicle) && (
               <label className="flex flex-col gap-1">
-                <span className="text-[13px] font-semibold text-slate">Date of birth <span aria-hidden="true" className="text-error">*</span></span>
+                <span className="text-[13px] font-semibold text-slate">Date of birth <span className="font-normal">(optional)</span></span>
                 <Input
                   type="date"
                   defaultValue={dateOfBirth ?? ""}
@@ -270,11 +267,8 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
                   onChange={(e) => setDateOfBirth(e.target.value || null)}
                   onBlur={(e) => setDateOfBirth(e.target.value || null)}
                   aria-label="Date of birth"
-                  aria-invalid={!check.ok && check.reason === "needs_dob"}
                 />
-                {!check.ok && check.reason === "needs_dob" && (
-                  <p className="text-[13px] font-semibold text-error">Add your date of birth to book this car.</p>
-                )}
+                <p className="text-[13px] text-slate">We&apos;ll confirm it from your driver&apos;s licence after booking.</p>
               </label>
             )}
           </div>
