@@ -113,11 +113,11 @@ export function NewPromoButton() {
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="promo-start">Starts</Label>
-              <Input id="promo-start" type="date" value={form.startsOn} onChange={set("startsOn")} />
+              <Input id="promo-start" type="date" value={form.startsOn} onChange={set("startsOn")} onBlur={(e) => setForm({ ...form, startsOn: e.target.value })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="promo-end">Ends after</Label>
-              <Input id="promo-end" type="date" value={form.endsOn} onChange={set("endsOn")} />
+              <Input id="promo-end" type="date" value={form.endsOn} onChange={set("endsOn")} onBlur={(e) => setForm({ ...form, endsOn: e.target.value })} />
             </div>
           </div>
           <Label className="flex items-center gap-2.5 text-[15px] font-semibold">

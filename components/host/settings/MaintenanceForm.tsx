@@ -126,6 +126,10 @@ export function MaintenanceForm({ vehicleId, lastOdometer }: { vehicleId: string
                     setDoneOn(e.target.value);
                     suggest(kind, e.target.value, odometer);
                   }}
+                  onBlur={(e) => {
+                    setDoneOn(e.target.value);
+                    suggest(kind, e.target.value, odometer);
+                  }}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -163,7 +167,7 @@ export function MaintenanceForm({ vehicleId, lastOdometer }: { vehicleId: string
                   <Label htmlFor="mx-next-on" className="text-sm font-semibold text-slate">
                     By date
                   </Label>
-                  <Input id="mx-next-on" type="date" className="bg-white" value={nextOn} onChange={(e) => setNextOn(e.target.value)} />
+                  <Input id="mx-next-on" type="date" className="bg-white" value={nextOn} onChange={(e) => setNextOn(e.target.value)} onBlur={(e) => setNextOn(e.target.value)} />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="mx-next-mi" className="text-sm font-semibold text-slate">

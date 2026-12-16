@@ -64,11 +64,11 @@ export function NewEventButton() {
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-start">First day</Label>
-              <Input id="event-start" type="date" value={form.startsOn} onChange={set("startsOn")} required />
+              <Input id="event-start" type="date" value={form.startsOn} onChange={set("startsOn")} onBlur={(e) => setForm({ ...form, startsOn: e.target.value })} required />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-end">Last day</Label>
-              <Input id="event-end" type="date" value={form.endsOn} onChange={set("endsOn")} placeholder="Same day" />
+              <Input id="event-end" type="date" value={form.endsOn} onChange={set("endsOn")} onBlur={(e) => setForm({ ...form, endsOn: e.target.value })} placeholder="Same day" />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

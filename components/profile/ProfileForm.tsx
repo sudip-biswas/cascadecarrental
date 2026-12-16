@@ -41,6 +41,7 @@ export function ProfileForm({ profile, email, dobLocked = false }: Props) {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -71,6 +72,8 @@ export function ProfileForm({ profile, email, dobLocked = false }: Props) {
     reset(data);
     toast.success("Saved");
   }
+
+  const dobReg = register("date_of_birth");
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-2.5">
@@ -105,7 +108,7 @@ export function ProfileForm({ profile, email, dobLocked = false }: Props) {
       ) : (
         <label className={cn(box, errors.date_of_birth ? "bg-error-soft" : "bg-board")}>
           <span className={labelText}>Date of birth, for the age rules on some cars</span>
-          <input className={cn(control, "h-7")} type="date" autoComplete="bday" {...register("date_of_birth")} />
+          <input className={cn(control, "h-7")} type="date" autoComplete="bday" {...dobReg} onBlur={(e) => { void dobReg.onBlur(e); setValue("date_of_birth", e.target.value, { shouldValidate: true }); }} />
         </label>
       )}
       {errors.date_of_birth && <p className="px-1 text-[13px] font-semibold text-error">{errors.date_of_birth.message}</p>}

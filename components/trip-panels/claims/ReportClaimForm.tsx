@@ -75,7 +75,7 @@ export function ReportClaimForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
           <span className="text-[14px] font-semibold">Date of the incident</span>
-          <Input type="date" min={minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} className="bg-white" />
+          <Input type="date" min={minDate} max={maxDate} defaultValue={date} onChange={(e) => setDate(e.target.value)} onBlur={(e) => setDate(e.target.value)} className="bg-white" />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-[14px] font-semibold">Time, Seattle</span>

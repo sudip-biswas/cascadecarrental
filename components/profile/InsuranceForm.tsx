@@ -137,7 +137,7 @@ export function InsuranceForm({
                   <Input value={policy} onChange={(e) => setPolicy(e.target.value)} maxLength={60} autoComplete="off" />
                 </Field>
                 <Field label="Policy ends">
-                  <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} min={today} />
+                  <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} onBlur={(e) => setExpires(e.target.value)} min={today} />
                 </Field>
               </div>
               <Field label="Insurance card (optional)">

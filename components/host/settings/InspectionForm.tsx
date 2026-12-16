@@ -96,6 +96,7 @@ export function InspectionForm({ vehicleId, lastOdometer }: { vehicleId: string;
                   max={toDateKey(new Date())}
                   value={inspectedOn}
                   onChange={(e) => setInspectedOn(e.target.value)}
+                  onBlur={(e) => setInspectedOn(e.target.value)}
                 />
               </div>
               <div className="flex flex-col gap-1.5">

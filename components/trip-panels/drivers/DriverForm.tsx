@@ -83,7 +83,7 @@ export function DriverForm({ tripId, host, minAge, until }: { tripId: string; ho
               <Input type="email" value={form.email} onChange={set("email")} autoComplete="off" maxLength={254} />
             </Field>
             <Field label="Date of birth">
-              <Input type="date" value={form.dateOfBirth} onChange={set("dateOfBirth")} max={toDateKey(new Date())} />
+              <Input type="date" defaultValue={form.dateOfBirth} onChange={set("dateOfBirth")} onBlur={(e) => setForm((f) => ({ ...f, dateOfBirth: e.target.value }))} max={toDateKey(new Date())} />
             </Field>
           </div>
           <div className="grid grid-cols-[1fr_1fr] gap-3 sm:grid-cols-[1fr_0.8fr_1.4fr]">
@@ -105,7 +105,7 @@ export function DriverForm({ tripId, host, minAge, until }: { tripId: string; ho
               />
             </Field>
             <Field label="Expires" className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
-              <Input type="date" value={form.licenceExpiry} onChange={set("licenceExpiry")} min={until} />
+              <Input type="date" defaultValue={form.licenceExpiry} onChange={set("licenceExpiry")} onBlur={(e) => setForm((f) => ({ ...f, licenceExpiry: e.target.value }))} min={until} />
             </Field>
           </div>
           <p className="text-[14px] text-slate">We only keep the last 4 characters of their licence number.</p>

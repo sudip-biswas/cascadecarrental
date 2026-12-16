@@ -89,13 +89,13 @@ export function BlockDateModal({ open, onOpenChange, cars, from: initialFrom, to
               <Label htmlFor="block-from" className="text-sm font-semibold text-slate">
                 First day
               </Label>
-              <Input id="block-from" type="date" value={from} min={today} onChange={(e) => setFrom(e.target.value)} required />
+              <Input id="block-from" type="date" value={from} min={today} onChange={(e) => setFrom(e.target.value)} onBlur={(e) => setFrom(e.target.value)} required />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="block-to" className="text-sm font-semibold text-slate">
                 Last day
               </Label>
-              <Input id="block-to" type="date" value={to} min={from || today} onChange={(e) => setTo(e.target.value)} required />
+              <Input id="block-to" type="date" value={to} min={from || today} onChange={(e) => setTo(e.target.value)} onBlur={(e) => setTo(e.target.value)} required />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

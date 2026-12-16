@@ -86,12 +86,13 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <label className="text-xs font-semibold text-slate">{children}</label>;
 }
 
-function Input({ value, onChange, placeholder, type = "text" }: { value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
+function Input({ value, onChange, onBlur, placeholder, type = "text" }: { value: string; onChange: (v: string) => void; onBlur?: (v: string) => void; placeholder?: string; type?: string }) {
   return (
     <input
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={(e) => onBlur?.(e.target.value)}
       placeholder={placeholder}
       className="rounded-[10px] border border-line bg-board px-3 py-2 text-[15px] focus:outline-none focus:ring-2 focus:ring-ink"
     />
@@ -117,7 +118,7 @@ function PersonaForm({ form, setForm, setAvatarFile, currentAvatar }: {
           </div>
           <div className="flex flex-col gap-1">
             <FieldLabel>Hosting since</FieldLabel>
-            <Input type="date" value={form.host_since} onChange={set("host_since")} />
+            <Input type="date" value={form.host_since} onChange={set("host_since")} onBlur={set("host_since")} />
           </div>
         </div>
         <div className="flex flex-col gap-1">
