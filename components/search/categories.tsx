@@ -1,4 +1,4 @@
-import { CalendarRange, Mountain, PlaneLanding, Zap, type LucideIcon } from "lucide-react";
+import { CalendarRange, Mountain, PlaneLanding, Snowflake, type LucideIcon } from "lucide-react";
 import type { Tone } from "@/components/kit";
 
 /** The airport area, roughly ten miles around SEA. */
@@ -40,12 +40,12 @@ export const TRIP_CATEGORIES: TripCategory[] = [
     page: "monthly-car-rental",
   },
   {
-    key: "electric",
-    title: "Electric",
-    blurb: "EVs and hybrids",
-    icon: Zap,
+    key: "awd",
+    title: "AWD & 4WD",
+    blurb: "All-wheel drive for the mountains",
+    icon: Snowflake,
     tone: "lilac",
-    page: "electric-car-rental",
+    page: "awd-car-rental",
   },
 ];
 

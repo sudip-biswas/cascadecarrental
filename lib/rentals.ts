@@ -14,7 +14,7 @@ export interface RentalPage {
   title: string;
   description: string;
   intro: string[];
-  filters: Partial<Pick<SearchFilters, "types" | "fuels" | "nearSea" | "weekDiscount">>;
+  filters: Partial<Pick<SearchFilters, "types" | "fuels" | "features" | "nearSea" | "weekDiscount">>;
   /** The same cars on the search page, where guests can add dates. */
   search: Record<string, string>;
   faq: Faq[];
@@ -144,6 +144,34 @@ export const RENTAL_PAGES: RentalPage[] = [
       {
         q: "How far can I go on a charge?",
         a: "Each electric listing shows the car's range. Ask the host if you're planning a long drive.",
+      },
+    ],
+  },
+  {
+    slug: "awd-car-rental",
+    label: "AWD & 4WD",
+    h1: "AWD car rental in Seattle",
+    title: "All-wheel drive car rental in Seattle",
+    description:
+      "Rent an all-wheel drive or 4WD car from a Seattle host. SUVs and crossovers ready for Rainier, the passes and snowy roads — full price with tax up front.",
+    intro: [
+      "All-wheel drive is the easy pick for mountain roads, rainy winters and anything that needs extra traction. Every AWD and 4WD car here belongs to a host around Seattle.",
+      "The price on each car includes tax and shows the miles included per day, so you know the full cost before you book.",
+    ],
+    filters: { features: ["awd"] },
+    search: { features: "awd" },
+    faq: [
+      {
+        q: "Do I need AWD to cross the Cascade passes?",
+        a: "WSDOT can require traction tires or chains on Snoqualmie and Stevens passes in winter, sometimes even for all-wheel drive. Check the WSDOT pass report before you leave and ask the host what tires and chains the car carries.",
+      },
+      {
+        q: "What's the difference between AWD and 4WD?",
+        a: "AWD distributes power automatically and is always on — good for rain and light snow. 4WD is usually engaged manually and handles deep snow, mud and steep off-road terrain. Each listing notes which system the car has.",
+      },
+      {
+        q: "Can I take an AWD car to Mount Rainier?",
+        a: "Yes. Plan the miles: Paradise is roughly 110 miles each way from Seattle. Each car shows the miles included per day, and they add up across your trip.",
       },
     ],
   },
