@@ -46,7 +46,7 @@ Thanks again, and message us anytime if you have questions!$$,
   0,
   'after',
   'all',
-  null,
+  null::uuid[],
   true
 from public.vehicles v
 where not exists (
