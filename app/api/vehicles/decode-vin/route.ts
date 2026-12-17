@@ -8,13 +8,25 @@ interface NhtsaResult {
   Value: string | null;
 }
 
-// Map NHTSA values to our schema enums
-function mapFuelType(nhtsaFuel: string): string {
-  const f = nhtsaFuel.toLowerCase();
-  if (f.includes("electric") && f.includes("gas")) return "hybrid";
-  if (f.includes("hybrid")) return "hybrid";
-  if (f.includes("electric")) return "electric";
-  if (f.includes("diesel")) return "diesel";
+// Map NHTSA values to our schema enums.
+// NHTSA's "Fuel Type - Primary" is "Gasoline" for all standard HEVs (Prius,
+// Niro HEV, CT 200h, Sienna AWD…) — the electric motor is secondary. We also
+// read "Fuel Type - Secondary" and "Electrification Level" to catch them.
+function mapFuelType(primary: string, secondary: string, electLevel: string): string {
+  const p = primary.toLowerCase();
+  const s = secondary.toLowerCase();
+  const e = electLevel.toLowerCase();
+  // PHEVs that NHTSA labels "Gasoline/Electric" as the primary value.
+  if (p.includes("electric") && p.includes("gas")) return "hybrid";
+  if (p.includes("hybrid")) return "hybrid";
+  if (p.includes("electric")) return "electric";
+  if (p.includes("diesel")) return "diesel";
+  // Electrification level catches HEVs and PHEVs with a plain "Gasoline" primary.
+  if (e.includes("phev") || e.includes("plug-in")) return "hybrid";
+  if (e.includes("hev") || e.includes("hybrid")) return "hybrid";
+  if (e.includes("bev")) return "electric";
+  // Secondary = Electric with a gasoline primary → HEV.
+  if (s.includes("electric")) return "hybrid";
   return "gasoline";
 }
 
@@ -78,7 +90,9 @@ export async function GET(req: Request) {
   const model = get("Model");
   const yearStr = get("Model Year");
   const trim = get("Trim") || get("Trim Level");
-  const fuelRaw = get("Fuel Type - Primary");
+  const fuelPrimary = get("Fuel Type - Primary");
+  const fuelSecondary = get("Fuel Type - Secondary");
+  const electLevel = get("Electrification Level");
   const txRaw = get("Transmission Style");
   const seatsRaw = get("Number of Seats");
   const bodyClass = get("Body Class");
@@ -93,7 +107,7 @@ export async function GET(req: Request) {
     model,
     year: parseInt(yearStr),
     trim: trim || null,
-    fuelType: fuelRaw ? mapFuelType(fuelRaw) : null,
+    fuelType: fuelPrimary ? mapFuelType(fuelPrimary, fuelSecondary, electLevel) : null,
     transmission: txRaw ? mapTransmission(txRaw) : null,
     seats: seatsRaw ? parseInt(seatsRaw) || null : null,
     vehicleType: bodyClass ? mapVehicleType(bodyClass) : null,
