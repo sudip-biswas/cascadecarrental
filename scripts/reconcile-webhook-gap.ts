@@ -88,7 +88,7 @@ async function run() {
   // Fetch all trips created since Dec 11 with a PI
   const rows = (await supabaseGet("trips", {
     created_at: `gte.${GAP_START}`,
-    not: "stripe_payment_intent_id.is.null",
+    stripe_payment_intent_id: "not.is.null",
     select: "id,status,payment_status,stripe_payment_intent_id,deposit_status,deposit_payment_intent_id,starts_at,ends_at,created_at,guest:profiles!guest_id(full_name)",
     order: "created_at.asc",
   })) as unknown as TripRow[];
