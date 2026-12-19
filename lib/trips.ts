@@ -382,19 +382,21 @@ async function settle(scope: string | null): Promise<SettleResult> {
   await Promise.all((started ?? []).map((t) => holdDeposit(t.id)));
   result.started = started?.length ?? 0;
 
-  // Reconcile: for every pending trip with a PI, check Stripe truth.
-  // This catches missed webhooks before the lapse check runs — a succeeded PI
-  // heals the trip to captured/approved without any refund. Without this,
-  // a missed webhook leaves the row payment_status=pending, which the lapse
-  // block would then try to void (see the Larissa incident, Nov 26 2026).
+  // Reconcile: for every pending or authorized trip with a PI, check Stripe truth.
+  // Catches two missed-webhook scenarios before the lapse check runs:
+  //   1. payment_status=pending: instant-book PI succeeded (Larissa incident Nov 26 2026)
+  //   2. payment_status=authorized: host accepted and capture succeeded, but
+  //      payment_intent.succeeded webhook never landed (Dec 11-18 2026 outage)
+  // In both cases a succeeded PI heals the trip to captured/approved with no refund.
+  const RECONCILE_WINDOW = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const { data: pendingPIs } = await scoped(
     admin
       .from("trips")
       .select("id, stripe_payment_intent_id")
       .eq("status", "pending")
-      .eq("payment_status", "pending")
+      .in("payment_status", ["pending", "authorized"])
       .not("stripe_payment_intent_id", "is", null)
-      .gte("starts_at", new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+      .gte("starts_at", RECONCILE_WINDOW)
   );
   for (const t of pendingPIs ?? []) {
     if (!t.stripe_payment_intent_id) continue;
