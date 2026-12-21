@@ -2,6 +2,77 @@ import { seattleParts } from "@/lib/utils";
 
 const TAX_RATE = 0.109; // ~10.9% blended tax rate
 
+/** Multiplier applied to days inside a peak holiday window. */
+export const HOLIDAY_MULTIPLIER = 1.3;
+/** Multiplier applied to Fridays and Saturdays outside a peak window. */
+export const WEEKEND_MULTIPLIER = 1.15;
+
+/** Day-of-month for the nth occurrence of weekday (0=Sun..6=Sat) in a month. */
+function nthWeekday(year: number, month: number, weekday: number, n: number): number {
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  return 1 + ((weekday - firstDow + 7) % 7) + (n - 1) * 7;
+}
+
+/** Day-of-month for the last occurrence of weekday (0=Sun..6=Sat) in a month. */
+function lastWeekday(year: number, month: number, weekday: number): number {
+  const dim = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lastDow = new Date(Date.UTC(year, month - 1, dim)).getUTCDay();
+  return dim - ((lastDow - weekday + 7) % 7);
+}
+
+/** True when the Pacific calendar date falls inside an annual peak holiday window. */
+function isInPeakWindow(year: number, month: number, day: number): boolean {
+  const d = Date.UTC(year, month - 1, day);
+
+  // Christmas / New Year: Dec 20 – Jan 2
+  if (month === 12 && day >= 20) return true;
+  if (month === 1 && day <= 2) return true;
+
+  // Independence Day: Jul 3–5
+  if (month === 7 && day >= 3 && day <= 5) return true;
+
+  // Thanksgiving: Wed before 4th Thu of November → following Sunday
+  const turkey = nthWeekday(year, 11, 4, 4); // 4 = Thursday
+  if (d >= Date.UTC(year, 10, turkey - 1) && d <= Date.UTC(year, 10, turkey + 3)) return true;
+
+  // Memorial Day: Fri before last Mon of May → that Monday
+  const memDay = lastWeekday(year, 5, 1); // 1 = Monday
+  if (d >= Date.UTC(year, 4, memDay - 3) && d <= Date.UTC(year, 4, memDay)) return true;
+
+  // Labor Day: Fri before first Mon of September → that Monday
+  const laborDay = nthWeekday(year, 9, 1, 1); // 1 = Monday
+  if (d >= Date.UTC(year, 8, laborDay - 3) && d <= Date.UTC(year, 8, laborDay)) return true;
+
+  return false;
+}
+
+/**
+ * Per-day multiplier for a Pacific calendar date key ("YYYY-MM-DD").
+ * Peak holiday windows → 1.3; Friday or Saturday → 1.15; otherwise 1.0.
+ * Max wins: a peak-window Fri/Sat is 1.3×, never stacked.
+ */
+export function peakMultiplierFor(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  if (isInPeakWindow(y, m, d)) return HOLIDAY_MULTIPLIER;
+  const dow = new Date(`${key}T12:00:00Z`).getUTCDay(); // 5 = Fri, 6 = Sat
+  if (dow === 5 || dow === 6) return WEEKEND_MULTIPLIER;
+  return 1.0;
+}
+
+/**
+ * How many days in a date range will carry a peak multiplier (host-overridden days excluded).
+ * Used to decide whether to show a "peak/holiday pricing" notice.
+ */
+export function countPeakDays(fromKey: string, days: number, prices: DailyPrices = {}): number {
+  const start = Date.parse(`${fromKey}T12:00:00Z`);
+  let count = 0;
+  for (let i = 0; i < days; i++) {
+    const key = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+    if (!(key in prices) && peakMultiplierFor(key) > 1) count++;
+  }
+  return count;
+}
+
 export type ProtectionPlan = "basic" | "standard" | "premium";
 export type RateType = "refundable" | "non_refundable";
 
@@ -93,7 +164,10 @@ export type DailyPrices = Record<string, number>;
 /** What a calendar price change did: each car's new day prices, null where it went back to the daily rate. */
 export type PriceChanges = Record<string, Record<string, number | null>>;
 
-/** What each day of a trip costs: the host's price for that day if they set one, else the car's rate. */
+/**
+ * What each day of a trip costs: the host's price for that day if they set one (no multiplier
+ * on top), otherwise the car's flat rate × the peak multiplier for that calendar date.
+ */
 export function dayRates(
   dailyRateCents: number,
   fromKey: string,
@@ -103,7 +177,8 @@ export function dayRates(
   const start = Date.parse(`${fromKey}T12:00:00Z`);
   return Array.from({ length: days }, (_, i) => {
     const key = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
-    return prices[key] ?? dailyRateCents;
+    if (key in prices) return prices[key];
+    return Math.round(dailyRateCents * peakMultiplierFor(key));
   });
 }
 
@@ -156,6 +231,8 @@ export interface PricingInput {
   /** Per day, for drivers under 25. Zero when it doesn't apply. */
   youngDriverDailyCents?: number;
   promo?: PromoTerms | null;
+  /** Days priced at a peak multiplier (not host-overridden). Set by callers via countPeakDays. */
+  peakDays?: number;
 }
 
 /** What a promo code takes off. Cascade pays for it, so it never lowers the host's share. */
@@ -196,6 +273,8 @@ export interface PricingResult {
   protectionCostCents: number;
   taxCents: number;
   totalCents: number;
+  /** Days in this quote that carry a peak multiplier. 0 means no peak pricing. */
+  peakDays: number;
 }
 
 /** Weekly (7+ days) or monthly (30+ days) discount on its own. */
@@ -217,6 +296,7 @@ export function computePricing(input: PricingInput): PricingResult {
     deliveryCents = 0,
     youngDriverDailyCents = 0,
     promo = null,
+    peakDays = 0,
   } = input;
 
   const baseCents = dayRatesCents
@@ -286,6 +366,7 @@ export function computePricing(input: PricingInput): PricingResult {
     protectionCostCents,
     taxCents,
     totalCents,
+    peakDays,
   };
 }
 

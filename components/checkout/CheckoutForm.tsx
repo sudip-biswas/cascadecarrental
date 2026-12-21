@@ -14,6 +14,7 @@ import {
   PROTECTION_PLAN_NAMES,
   PROTECTION_OUT_OF_POCKET,
   computePricing,
+  countPeakDays,
   dayRates,
   lastMinuteBoostPct,
   tripDays,
@@ -194,6 +195,7 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
     deliveryCents: deliveryResult?.ok ? deliveryResult.cents : 0,
     youngDriverDailyCents: check.ok ? check.youngDriverDailyCents : 0,
     promo,
+    peakDays: countPeakDays(from, days, dailyPrices),
   });
 
   // Why the button can't book yet, if it can't.
@@ -800,6 +802,9 @@ function Breakdown({
       {rows.map((r) => (
         <Line key={r.label} swatch="bg-ink" label={r.label} value={r.value} />
       ))}
+      {pricing.peakDays > 0 && (
+        <p className="text-[13px] text-slate">Peak & holiday pricing applies to {pricing.peakDays === pricing.days ? "all" : "some"} days</p>
+      )}
       {pricing.extras.map((e) => (
         <Line
           key={e.id}

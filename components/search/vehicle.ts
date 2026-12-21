@@ -1,4 +1,4 @@
-import { bestDiscount, computePricing, dayRates, lastMinuteBoostPct, DAYS_PER_MONTH, type DailyPrices } from "@/lib/pricing";
+import { bestDiscount, computePricing, countPeakDays, dayRates, lastMinuteBoostPct, DAYS_PER_MONTH, type DailyPrices } from "@/lib/pricing";
 import { carPath } from "@/lib/site";
 import { CLOSED_ACCOUNT_NAME, formatPrice, zonedInstant } from "@/lib/utils";
 import { VEHICLE_PUBLIC, type PublicVehicle } from "@/lib/supabase/columns";
@@ -41,13 +41,16 @@ export function tripTotalCents(vehicle: PublicVehicle & { day_prices?: DailyPric
  */
 export function tripPrice(vehicle: PublicVehicle & { day_prices?: DailyPrices }, from: DateKey, until: DateKey) {
   const days = daysBetween(from, until);
+  const dayRatesCents = dayRates(vehicle.daily_rate_cents, from, days, vehicle.day_prices);
+  const peakDays = countPeakDays(from, days, vehicle.day_prices);
   const input = {
     dailyRateCents: vehicle.daily_rate_cents,
     days,
-    // Day prices make the card match checkout; without them every day is the daily rate.
-    dayRatesCents: vehicle.day_prices ? dayRates(vehicle.daily_rate_cents, from, days, vehicle.day_prices) : undefined,
+    // Day prices + peak multipliers; always computed so card totals match checkout.
+    dayRatesCents,
     rateType: "non_refundable" as const,
     boostPct: lastMinuteBoostPct(vehicle, zonedInstant(from)),
+    peakDays,
   };
   const priced = computePricing({ ...input, discounts: vehicle });
   const full = priced.lengthDiscountCents > 0 ? computePricing({ ...input, discounts: {} }).totalCents : null;
@@ -59,6 +62,7 @@ export function tripPrice(vehicle: PublicVehicle & { day_prices?: DailyPrices },
     /** The average a day over the dates, before discounts. */
     dailyCents: priced.dailyRateCents,
     days,
+    peakDays,
   };
 }
 

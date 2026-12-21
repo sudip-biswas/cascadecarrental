@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Divider, PriceRow } from "@/components/kit";
 import {
   computePricing,
+  countPeakDays,
   DAYS_PER_MONTH,
   dayRates,
   DISCOUNT_TIERS,
@@ -176,6 +177,7 @@ export function CarBooking({
   const ready = !problem && from && until;
 
   const days = from && until ? daysBetween(from, until, fromTime, untilTime) : 0;
+  const peakDays = from ? countPeakDays(from, Math.max(days, 1), dailyPrices) : 0;
   const priceFor = (rateType: RateType) =>
     computePricing({
       dailyRateCents: vehicle.daily_rate_cents,
@@ -186,6 +188,7 @@ export function CarBooking({
       boostPct: from ? lastMinuteBoostPct(vehicle, zonedInstant(from, fromTime)) : 0,
       // The custom radius adds a per-mile part once the address is known, at checkout.
       deliveryCents: pickedSpot ? spotFeeCents(pickedSpot, Math.max(days, 1)) : 0,
+      peakDays,
     });
   const pricing = priceFor(rate);
   // A day's price: the average over the dates once picked, else today's.
@@ -390,6 +393,9 @@ export function CarBooking({
             }
             value={formatCurrency(pricing.baseCents)}
           />
+          {pricing.peakDays > 0 && (
+            <p className="text-[13px] text-slate">Peak & holiday pricing applies to {pricing.peakDays === days ? "all" : "some"} days</p>
+          )}
           {pricing.boostCents > 0 && (
             <PriceRow
               label={`Last-minute price, ${pricing.boostPct}%`}
