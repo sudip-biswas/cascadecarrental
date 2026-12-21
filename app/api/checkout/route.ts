@@ -46,8 +46,9 @@ const schema = z.object({
   delivery: delivery.default({ spot: CAR_SPOT }),
   promoCode: z.string().trim().min(1).max(40).optional(),
   // Guest checkout fields — present when the caller is not authenticated.
-  guestEmail: z.string().email().optional(),
-  guestName: z.string().trim().min(1).max(100).optional(),
+  // Empty strings are treated as absent (anonymous booking is fine).
+  guestEmail: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().email().optional()),
+  guestName: z.string().trim().max(100).optional(),
   guestPhone: z.string().trim().max(30).optional(),
   guestDateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   checkoutHere: z.string().optional(),
@@ -134,16 +135,16 @@ export async function POST(req: Request) {
 
   const admin = createAdminClient();
 
-  // Resolve identity: authenticated session or new guest account.
+  // Resolve identity: authenticated session, email-based guest account, or anonymous.
   let userId: string;
   let userEmail: string | undefined;
+  let isAnonymous = false;
 
   if (user) {
     userId = user.id;
     userEmail = user.email;
-  } else {
-    if (!guestEmail) return fail("Log in or enter your email to book.", 401);
-
+  } else if (guestEmail) {
+    // Email provided: create or find an account.
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email: guestEmail,
       email_confirm: true,
@@ -182,12 +183,35 @@ export async function POST(req: Request) {
         { onConflict: "id" }
       );
     }
+  } else {
+    // No email: anonymous booking. Trip is recoverable via access_token.
+    // `is_anonymous` exists in GoTrue but not in the supabase-js TS types yet.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: anonUser, error: anonErr } = await (admin.auth.admin.createUser as any)({ is_anonymous: true }) as Awaited<ReturnType<typeof admin.auth.admin.createUser>>;
+    if (anonErr || !anonUser) return fail("Could not start booking. Try again.", 500);
+    userId = anonUser.user.id;
+    userEmail = undefined;
+    isAnonymous = true;
+
+    // Seed minimal profile so the rest of the checkout can find it.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (admin.from("profiles") as any).upsert(
+      {
+        id: userId,
+        full_name: guestName?.trim() ?? "",
+        date_of_birth: guestDateOfBirth ?? null,
+        phone: guestPhone || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
   }
 
   // Persist phone for logged-in users and existing-account guest checkouts.
   // Brand-new guest accounts are covered by the profile upsert above.
   // Never overwrites a phone already on the profile.
-  if (guestPhone) {
+  if (guestPhone && !isAnonymous) {
     const { data: ep } = await admin.from("profiles").select("phone").eq("id", userId).maybeSingle();
     if (!ep?.phone) {
       await admin.from("profiles").update({ phone: guestPhone }).eq("id", userId);
@@ -239,8 +263,13 @@ export async function POST(req: Request) {
   if (process.env.REQUIRE_DRIVER_CHECK === "true" && !profile.driving_license_verified) {
     return fail("Verify your driver's license on your profile before you book.", 403);
   }
-  const driver = driverCheck(vehicle, profile.date_of_birth, from);
-  if (!driver.ok) return fail(driver.message, 403);
+
+  // Driver check: never blocks a booking. Underage guests pay young_driver_fee_cents per day.
+  const dob = profile.date_of_birth ?? guestDateOfBirth ?? null;
+  const driver = driverCheck(vehicle, dob, from);
+  const youngDriverDailyCents = driver.ok
+    ? driver.youngDriverDailyCents
+    : vehicle.young_driver_fee_cents; // too young → still charge the fee, don't block
 
   // Extras are priced from the car's list, never from the request.
   let extras: ExtraLine[] = [];
@@ -271,8 +300,15 @@ export async function POST(req: Request) {
 
   // Spots and their prices come from the host's own list, never from the request.
   const spots = await loadPickupSpots(admin, vehicle);
-  const delivered = quotePickup(vehicle, spots, deliveryChoice, days);
-  if (!delivered.ok) return fail(delivered.reason, 409);
+  let delivered = quotePickup(vehicle, spots, deliveryChoice, days);
+  let pickupDefaulted = false;
+  if (!delivered.ok) {
+    // Fall back to the car's own spot — never block on a delivery issue.
+    delivered = quotePickup(vehicle, spots, { spot: CAR_SPOT }, days);
+    pickupDefaulted = true;
+  }
+  if (!delivered.ok) return fail(delivered.reason, 409); // shouldn't happen (car spot always exists)
+
   const spot = delivered.spot;
   const custom = spot.kind === "custom";
   // The car's own spot keeps delivery_address empty, as before: the address is the car's.
@@ -301,7 +337,7 @@ export async function POST(req: Request) {
     boostPct: lastMinuteBoostPct(vehicle, startsAt),
     extras,
     deliveryCents: delivered.cents,
-    youngDriverDailyCents: driver.youngDriverDailyCents,
+    youngDriverDailyCents,
     promo,
   });
   if (pricing.totalCents !== expectedTotalCents) {
@@ -322,7 +358,7 @@ export async function POST(req: Request) {
   }
 
   const origin = new URL(req.url).origin;
-  // The trip's id is set here so the lenders' pages can send the guest straight back to it.
+  // The trip's id is set before the PI so it can be used as the idempotency key.
   const tripId = crypto.randomUUID();
   const returnUrl = `${origin}/trips/${tripId}?booked=1`;
 
@@ -396,26 +432,41 @@ export async function POST(req: Request) {
   let paymentIntent: Awaited<ReturnType<typeof stripe.paymentIntents.create>>;
   try {
     paymentIntent = confirmationTokenId
-      ? await stripe.paymentIntents.create({
-          ...piBase,
-          ...(paidWith === "card" ? keepCard : {}),
-          confirm: true,
-          confirmation_token: confirmationTokenId,
-          // Must match the full allowed_payment_method_types the CT was created with in Elements.
-          payment_method_types: ["card", ...(payOverTimeEnabled() ? PAY_OVER_TIME : [])],
-          return_url: returnUrl,
-          ...(shipping ? { shipping } : {}),
-        })
-      : await stripe.paymentIntents.create({
-          ...piBase,
-          setup_future_usage: "off_session",
-          // Legacy fallback (no ConfirmationToken): cards only, client confirms.
-          payment_method_types: ["card"],
-        });
+      ? await stripe.paymentIntents.create(
+          {
+            ...piBase,
+            ...(paidWith === "card" ? keepCard : {}),
+            confirm: true,
+            confirmation_token: confirmationTokenId,
+            // Must match the full allowed_payment_method_types the CT was created with in Elements.
+            payment_method_types: ["card", ...(payOverTimeEnabled() ? PAY_OVER_TIME : [])],
+            return_url: returnUrl,
+            ...(shipping ? { shipping } : {}),
+          },
+          { idempotencyKey: `pi-${tripId}` }
+        )
+      : await stripe.paymentIntents.create(
+          {
+            ...piBase,
+            setup_future_usage: "off_session",
+            // Legacy fallback (no ConfirmationToken): cards only, client confirms.
+            payment_method_types: ["card"],
+          },
+          { idempotencyKey: `pi-${tripId}` }
+        );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Payment setup failed. Try again.";
     return fail(msg, 500);
   }
+
+  // For the confirm:true path, a declined card surfaces as requires_payment_method.
+  // Don't insert a trip — the guest needs to try another payment method.
+  if (confirmationTokenId && paymentIntent.status === "requires_payment_method") {
+    return fail("Your card was declined. Please try another payment method.", 402);
+  }
+
+  // Access token for anonymous bookings (no session, no email).
+  const accessToken = isAnonymous ? crypto.randomUUID() : undefined;
 
   const { data: trip, error } = await admin
     .from("trips")
@@ -474,16 +525,34 @@ export async function POST(req: Request) {
       payment_status: "pending",
       pay_later: false,
       status: "pending",
+      // Booking flags
+      access_token: accessToken ?? null,
+      booked_without_email: !guestEmail,
+      booked_without_dob: !guestDateOfBirth,
+      pickup_defaulted: pickupDefaulted,
     })
     .select("id")
     .single();
 
   if (error || !trip) {
-    await stripe.paymentIntents.cancel(paymentIntent.id);
+    // If the PI is already captured/held, we must NOT cancel it — the guest paid.
+    // Alert loudly so it can be resolved manually.
+    const isCaptured =
+      paymentIntent.status === "succeeded" || paymentIntent.status === "requires_capture";
+    if (isCaptured) {
+      console.error(
+        "[ALERT] Trip insert failed after PI captured — manual intervention required.",
+        "PI:", paymentIntent.id,
+        "trip:", tripId,
+        "error:", error
+      );
+    } else {
+      await stripe.paymentIntents.cancel(paymentIntent.id).catch(() => null);
+    }
     // 23P01: the overlap constraint caught a booking that landed in between.
-    return error?.code === "23P01"
-      ? fail("Someone just booked these dates. Try others.", 409)
-      : fail("Couldn't start the booking. Try again.", 500);
+    if (error?.code === "23P01") return fail("Someone just booked these dates. Try others.", 409);
+    if (isCaptured) return fail("Your payment went through but we couldn't save the booking. Contact support with reference: " + tripId, 500);
+    return fail("Couldn't start the booking. Try again.", 500);
   }
 
   // Guest confirmation email — server-side token-hash magic link (works in any browser/device).
@@ -546,5 +615,9 @@ export async function POST(req: Request) {
       ? paymentIntent.status === "requires_action" ? paymentIntent.client_secret : undefined
       : paymentIntent.client_secret;
 
-  return NextResponse.json({ tripId: trip.id, ...(clientSecret ? { clientSecret } : {}) });
+  return NextResponse.json({
+    tripId: trip.id,
+    ...(clientSecret ? { clientSecret } : {}),
+    ...(accessToken ? { accessToken } : {}),
+  });
 }

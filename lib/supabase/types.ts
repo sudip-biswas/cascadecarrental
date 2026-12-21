@@ -553,6 +553,10 @@ export type Database = {
           pickup_spot_name: string | null;
           vehicle_access: VehicleAccess | null;
           handover_note: string | null;
+          access_token: string | null;
+          booked_without_email: boolean;
+          booked_without_dob: boolean;
+          pickup_defaulted: boolean;
         };
         Insert: {
           id?: string;
@@ -608,6 +612,10 @@ export type Database = {
           pickup_spot_name?: string | null;
           vehicle_access?: VehicleAccess | null;
           handover_note?: string | null;
+          access_token?: string | null;
+          booked_without_email?: boolean;
+          booked_without_dob?: boolean;
+          pickup_defaulted?: boolean;
         };
         Update: {
           id?: string;
@@ -662,6 +670,10 @@ export type Database = {
           pickup_spot_name?: string | null;
           vehicle_access?: VehicleAccess | null;
           handover_note?: string | null;
+          access_token?: string | null;
+          booked_without_email?: boolean;
+          booked_without_dob?: boolean;
+          pickup_defaulted?: boolean;
         };
         Relationships: [
           {

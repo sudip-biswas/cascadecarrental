@@ -17,11 +17,26 @@ export const metadata: Metadata = { title: "Your trip", ...NO_INDEX };
 
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
-  const { booked, redirect_status, report } = await searchParams;
+  const { booked, redirect_status, report, access_token } = await searchParams;
 
   const supabase = await createClient();
   const user = await getUser();
-  if (!user) redirect(`/login?redirectTo=${encodeURIComponent(`/trips/${tripId}`)}`);
+
+  // Anonymous booking: load trip by id + access_token without requiring a session.
+  if (!user) {
+    if (!access_token) redirect(`/login?redirectTo=${encodeURIComponent(`/trips/${tripId}`)}`);
+    const admin = createAdminClient();
+    const { data: anonData } = await admin
+      .from("trips")
+      .select(TRIP_SELECT)
+      .eq("id", tripId)
+      .eq("access_token", access_token as string)
+      .maybeSingle();
+    const anonTrip = anonData as unknown as TripRow | null;
+    if (!anonTrip) notFound();
+    if (booked === "1") return <BookedView trip={anonTrip} />;
+    return <TripView trip={anonTrip} reviewed={false} userId={anonTrip.guest_id} report={false} />;
+  }
 
   await settleTripStatuses(user.id);
 

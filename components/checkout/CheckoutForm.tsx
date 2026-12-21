@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -169,6 +169,7 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
   const days = tripDays(start, end);
 
   const check = driverCheck(vehicle, dateOfBirth, from);
+  const youngDriverDailyCents = check.ok ? check.youngDriverDailyCents : vehicle.young_driver_fee_cents;
   const custom = pickup.find((o) => o.id === spot)?.kind === "custom";
   const delivery: PickupChoice | null = custom ? (place ? { spot, ...place } : null) : { spot };
   const deliveryResult = delivery ? quotePickup(vehicle, pickup, delivery, days) : null;
@@ -193,23 +194,10 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
     boostPct: lastMinuteBoostPct(vehicle, start),
     extras: picked,
     deliveryCents: deliveryResult?.ok ? deliveryResult.cents : 0,
-    youngDriverDailyCents: check.ok ? check.youngDriverDailyCents : 0,
+    youngDriverDailyCents,
     promo,
     peakDays: countPeakDays(from, days, dailyPrices),
   });
-
-  // Why the button can't book yet, if it can't.
-  const blocker = driver?.licenseRequired
-    ? "Verify your driver's license to book."
-    : !check.ok
-      ? check.message
-      : !isAuthenticated && (!guestName.trim() || !guestEmail.trim())
-        ? "Enter your name and email to book."
-        : !delivery
-          ? "Pick a delivery address, or another spot."
-          : deliveryResult && !deliveryResult.ok
-            ? deliveryResult.reason
-            : null;
 
   const request: AddOnRequest = {
     extras: picked.map((e) => ({ id: e.id, quantity: e.quantity })),
@@ -340,7 +328,6 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
           <PromoField trip={{ vehicleId: vehicle.id, from, until, fromTime, untilTime }} promo={promo} onPromo={setPromo} />
         }
         request={request}
-        blocker={blocker}
         deliveryLabel={deliveryResult?.ok && !custom ? `Delivery to ${deliveryResult.spot.name}` : "Delivery"}
       />
     </Elements>
@@ -370,7 +357,6 @@ function CheckoutLayout({
   addOns,
   promoField,
   request,
-  blocker,
   deliveryLabel,
 }: Omit<Props, "initialRate" | "dailyPrices" | "extras" | "pickup" | "initialSpot" | "driver"> & {
   isAuthenticated: boolean;
@@ -388,7 +374,6 @@ function CheckoutLayout({
   addOns: ReactNode;
   promoField: ReactNode;
   request: AddOnRequest;
-  blocker: string | null;
   deliveryLabel: string;
 }) {
   const stripe = useStripe();
@@ -397,7 +382,23 @@ function CheckoutLayout({
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(paymentNotice ?? null);
   const [busy, setBusy] = useState(false);
-  const [guestBooked, setGuestBooked] = useState<{ email: string; tripId: string; totalCents: number } | null>(null);
+  const [guestBooked, setGuestBooked] = useState<{
+    email: string | null;
+    tripId: string;
+    totalCents: number;
+    accessToken?: string;
+  } | null>(null);
+
+  // Show an error if Stripe hasn't loaded after 8 seconds.
+  const stripeRef = useRef(stripe);
+  useEffect(() => { stripeRef.current = stripe; }, [stripe]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!stripeRef.current) setError("Payment couldn't load. Refresh and try again.");
+    }, 8000);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // After a guest booking: fire GTM purchase + Google Ads conversion events.
   // The confirmation email contains a token-hash magic link that works in any browser/device.
@@ -445,7 +446,11 @@ function CheckoutLayout({
   }, [elements, pricing.totalCents]);
 
   async function pay() {
-    if (!stripe || !elements || busy || blocker || !request.delivery) return;
+    if (busy || !!guestBooked) return;
+    if (!stripe || !elements) {
+      setError("Payment couldn't load. Refresh and try again.");
+      return;
+    }
     setError(null);
     setBusy(true);
     beginCheckout(pricing.totalCents / 100);
@@ -498,7 +503,7 @@ function CheckoutLayout({
           rateType,
           protectionPlan: plan,
           extras: request.extras,
-          delivery: request.delivery,
+          delivery: request.delivery ?? { spot: CAR_SPOT },
           ...(request.promoCode ? { promoCode: request.promoCode } : {}),
           expectedTotalCents: pricing.totalCents,
           expectedInstantBook: vehicle.instant_book,
@@ -523,7 +528,7 @@ function CheckoutLayout({
       return stop(data.error ?? "Couldn't start the booking. Try again.");
     }
 
-    const { tripId, clientSecret, redirectUrl } = data as { tripId: string; clientSecret?: string; redirectUrl?: string };
+    const { tripId, clientSecret, redirectUrl, accessToken } = data as { tripId: string; clientSecret?: string; redirectUrl?: string; accessToken?: string };
     const tripUrl = `/trips/${tripId}?booked=1`;
 
     // Klarna, Affirm and Afterpay finish on their own page, which comes back to the trip.
@@ -558,7 +563,12 @@ function CheckoutLayout({
       router.push(tripUrl);
     } else {
       setBusy(false);
-      setGuestBooked({ email: guestEmail.trim(), tripId, totalCents: pricing.totalCents });
+      setGuestBooked({
+        email: guestEmail.trim() || null,
+        tripId,
+        totalCents: pricing.totalCents,
+        ...(accessToken ? { accessToken } : {}),
+      });
     }
   }
 
@@ -566,7 +576,7 @@ function CheckoutLayout({
     <Button
       size="lg"
       className="h-[60px] w-full text-[18px]"
-      disabled={!stripe || busy || !!blocker || !!guestBooked}
+      disabled={busy || !!guestBooked}
       onClick={pay}
     >
       {busy ? "Working on it…" : cta}
@@ -651,9 +661,23 @@ function CheckoutLayout({
           {guestBooked ? (
             <div className="flex flex-col gap-4 rounded-[24px] bg-sky p-6">
               <p className="text-[22px] font-extrabold">You&apos;re booked!</p>
-              <p className="text-[15px] text-sky-ink">
-                Confirmation sent to <strong>{guestBooked.email}</strong>. Check your inbox for a link to view and manage your booking.
-              </p>
+              {guestBooked.email ? (
+                <p className="text-[15px] text-sky-ink">
+                  Confirmation sent to <strong>{guestBooked.email}</strong>.
+                </p>
+              ) : (
+                <p className="text-[15px] text-sky-ink">Your booking is confirmed.</p>
+              )}
+              <Link
+                href={
+                  guestBooked.accessToken
+                    ? `/trips/${guestBooked.tripId}?access_token=${guestBooked.accessToken}&booked=1`
+                    : `/trips/${guestBooked.tripId}?booked=1`
+                }
+                className="text-[15px] font-semibold underline"
+              >
+                View your booking →
+              </Link>
             </div>
           ) : (
             <Section icon={<CreditCard />} iconTone="bg-sky" title="Payment">
@@ -721,7 +745,7 @@ function CheckoutLayout({
           <PayOverTimeNote amountCents={pricing.totalCents} standalone={false} />
           {promoField}
 
-          {(error || blocker) && <Notice>{error ?? blocker}</Notice>}
+          {error && <Notice>{error}</Notice>}
 
           <div className="hidden lg:block">{payButton}</div>
           <p className="flex gap-2.5 rounded-[18px] bg-sky p-3.5 text-sm leading-[1.45] text-sky-ink">
@@ -746,12 +770,11 @@ function CheckoutLayout({
         {payButton}
         {!guestBooked && (
           <span className="text-center text-xs leading-snug text-slate">
-            {blocker ??
-              (vehicle.instant_book
-                ? lender
-                  ? `You pay with ${PAID_WITH_LABEL[lender]} now.`
-                  : "You're charged now."
-                : `Held now, charged only if ${hostName} accepts.`)}
+            {vehicle.instant_book
+              ? lender
+                ? `You pay with ${PAID_WITH_LABEL[lender]} now.`
+                : "You're charged now."
+              : `Held now, charged only if ${hostName} accepts.`}
           </span>
         )}
       </div>
