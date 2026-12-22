@@ -29,11 +29,11 @@ export type HostTrip = Pick<
     identity_verified: boolean;
     driving_license_verified: boolean;
   } | null;
-  vehicle: Pick<Vehicle, "id" | "make" | "model" | "year" | "license_plate"> | null;
+  vehicle: Pick<Vehicle, "id" | "make" | "model" | "year"> | null;
 };
 
 const TRIP_SELECT =
-  "id, vehicle_id, guest_id, starts_at, ends_at, completed_at, status, payment_status, subtotal_cents, total_cents, distance_included_mi, protection_plan, cancellation_reason, created_at, guest:profiles!guest_id(id, full_name, created_at, identity_verified, driving_license_verified), vehicle:vehicles(id, make, model, year, license_plate)";
+  "id, vehicle_id, guest_id, starts_at, ends_at, completed_at, status, payment_status, subtotal_cents, total_cents, distance_included_mi, protection_plan, cancellation_reason, created_at, guest:profiles!guest_id(id, full_name, created_at, identity_verified, driving_license_verified), vehicle:vehicles(id, make, model, year)";
 
 /** A host's trips, oldest pick-up first, without checkouts nobody finished. */
 export async function loadHostTrips(
@@ -41,12 +41,13 @@ export async function loadHostTrips(
   hostId: string,
   statuses: Trip["status"][]
 ): Promise<HostTrip[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("trips")
     .select(TRIP_SELECT)
     .eq("host_id", hostId)
     .in("status", statuses)
     .order("starts_at", { ascending: true });
+  if (error) console.error("[loadHostTrips] query failed:", error.message);
   return ((data ?? []) as unknown as HostTrip[]).filter((t) => !isAbandoned(t));
 }
 

@@ -76,6 +76,16 @@ export function formatTime(date: string | Date): string {
   }).format(new Date(date));
 }
 
+/** "10:00 AM" / "2:30 PM" */
+export function formatTime12(date: string | Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: TIME_ZONE,
+  }).format(new Date(date));
+}
+
 export function formatDateTime(date: string | Date): string {
   return `${formatDay(date)} · ${formatTime(date)}`;
 }

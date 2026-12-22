@@ -2,10 +2,11 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CarFront } from "lucide-react";
 import { createClient, getUser } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { settleTripStatuses } from "@/lib/trips";
 import { hostEarningsCents, tripDays } from "@/lib/pricing";
 import { tripStatus } from "@/lib/trip-status";
-import { cn, formatCurrency, formatDay, formatTime, relativeDays, toDateKey } from "@/lib/utils";
+import { cn, formatCurrency, formatDay, formatTime12, relativeDays, toDateKey } from "@/lib/utils";
 import { PageTitle } from "@/components/kit";
 import { RequestFull } from "@/components/host/RequestCard";
 import { TripTabs, type TripView } from "@/components/host/TripTabs";
@@ -35,6 +36,24 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
     searchParams,
   ]);
 
+  // Fetch plates server-side with the admin client (license_plate is grant-restricted).
+  // On failure, degrade gracefully — never empty the list over a missing plate.
+  const plates = new Map<string, string>();
+  const vehicleIds = [...new Set(trips.map((t) => t.vehicle_id).filter(Boolean))];
+  if (vehicleIds.length > 0) {
+    try {
+      const admin = createAdminClient();
+      const { data: vs, error } = await admin
+        .from("vehicles")
+        .select("id, license_plate")
+        .in("id", vehicleIds as string[]);
+      if (error) console.error("[host/trips plates] admin fetch failed:", error.message);
+      for (const v of vs ?? []) if (v.license_plate) plates.set(v.id, v.license_plate);
+    } catch (err) {
+      console.error("[host/trips plates] admin fetch threw:", err);
+    }
+  }
+
   const requests = trips.filter(isRequest).sort((a, b) => answerBy(a).getTime() - answerBy(b).getTime());
   const upcoming = trips.filter((t) => t.status === "approved" && t.payment_status === "captured");
   const active = trips.filter((t) => t.status === "active");
@@ -62,13 +81,13 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
             requests.map((trip) => <RequestFull key={trip.id} trip={trip} conversation={findConversation(trip)} />)
           )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4">
-            <UpcomingList trips={upcoming.slice(0, 3)} more={upcoming.length - 3} />
-            <OnTheRoad trips={active} />
+            <UpcomingList trips={upcoming.slice(0, 3)} more={upcoming.length - 3} plates={plates} />
+            <OnTheRoad trips={active} plates={plates} />
           </div>
         </>
       )}
-      {view === "upcoming" && <UpcomingList trips={upcoming} />}
-      {view === "active" && <OnTheRoad trips={active} />}
+      {view === "upcoming" && <UpcomingList trips={upcoming} plates={plates} />}
+      {view === "active" && <OnTheRoad trips={active} plates={plates} />}
     </div>
   );
 }
@@ -95,11 +114,12 @@ function groupByDay<T>(items: T[], key: (t: T) => string): Array<{ header: strin
   return result;
 }
 
-function TripLine({ trip, detail }: { trip: HostTrip; detail: string }) {
+function TripLine({ trip, detail, plates }: { trip: HostTrip; detail: string; plates: Map<string, string> }) {
   const status = tripStatus(trip, "host");
   const v = trip.vehicle;
+  const plate = trip.vehicle_id ? plates.get(trip.vehicle_id) : undefined;
   const carLabel = v
-    ? `${v.year} ${v.model}${v.license_plate ? ` · ${v.license_plate}` : ""}`
+    ? `${v.year} ${v.model}${plate ? ` · ${plate}` : ""}`
     : "Car";
   return (
     <Link href={`/host/trips/${trip.id}`} className="flex items-center gap-3 rounded-[18px] bg-board p-3.5 hover:bg-line">
@@ -120,7 +140,7 @@ function TripLine({ trip, detail }: { trip: HostTrip; detail: string }) {
   );
 }
 
-function UpcomingList({ trips, more = 0 }: { trips: HostTrip[]; more?: number }) {
+function UpcomingList({ trips, more = 0, plates }: { trips: HostTrip[]; more?: number; plates: Map<string, string> }) {
   const groups = groupByDay(trips, (t) => t.starts_at);
   return (
     <section className="flex flex-col gap-3 rounded-[30px] bg-white p-5 sm:p-6">
@@ -132,7 +152,7 @@ function UpcomingList({ trips, more = 0 }: { trips: HostTrip[]; more?: number })
           <div key={group.header} className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-slate">{group.header}</span>
             {group.trips.map((t) => (
-              <TripLine key={t.id} trip={t} detail={`Pick-up · ${formatTime(t.starts_at)}`} />
+              <TripLine key={t.id} trip={t} detail={`Pick-up · ${formatTime12(t.starts_at)}`} plates={plates} />
             ))}
           </div>
         ))
@@ -146,7 +166,7 @@ function UpcomingList({ trips, more = 0 }: { trips: HostTrip[]; more?: number })
   );
 }
 
-function OnTheRoad({ trips }: { trips: HostTrip[] }) {
+function OnTheRoad({ trips, plates }: { trips: HostTrip[]; plates: Map<string, string> }) {
   if (trips.length === 0) {
     return (
       <section className="flex flex-col justify-center gap-3 rounded-[30px] bg-mint p-5 text-ink sm:p-6">
@@ -169,7 +189,8 @@ function OnTheRoad({ trips }: { trips: HostTrip[] }) {
             <TripLine
               key={t.id}
               trip={t}
-              detail={`Back · ${formatTime(t.ends_at)} · ${t.distance_included_mi * tripDays(t.starts_at, t.ends_at)} mi`}
+              detail={`Back · ${formatTime12(t.ends_at)} · ${t.distance_included_mi * tripDays(t.starts_at, t.ends_at)} mi`}
+              plates={plates}
             />
           ))}
         </div>
