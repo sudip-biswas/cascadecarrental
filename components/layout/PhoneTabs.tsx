@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, CarFront, House, MessageSquare, Search, User, type LucideIcon } from "lucide-react";
+import { CalendarDays, CarFront, House, MessageSquare, Route, Search, User, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Tab {
@@ -35,6 +35,7 @@ export function PhoneTabs({
     mode === "host"
       ? [
           { href: "/host", label: "Today", icon: House, match: (p) => p === "/host", badge: todayBadge },
+          { href: "/host/trips", label: "Trips", icon: Route, match: (p) => p.startsWith("/host/trips") },
           { href: "/host/vehicles", label: "Cars", icon: CarFront, match: (p) => p.startsWith("/host/vehicles") },
           { href: "/host/calendar", label: "Calendar", icon: CalendarDays, match: (p) => p.startsWith("/host/calendar") },
           { href: "/host/inbox", label: "Inbox", icon: MessageSquare, match: (p) => p.startsWith("/host/inbox"), badge: inboxBadge },
@@ -57,7 +58,7 @@ export function PhoneTabs({
       <div aria-hidden className="h-[calc(76px+env(safe-area-inset-bottom))] md:hidden" />
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 bg-white px-2.5 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden"
+        className={cn("fixed inset-x-0 bottom-0 z-40 gap-1 bg-white px-2.5 pt-2 pb-[calc(10px+env(safe-area-inset-bottom))] md:hidden", mode === "host" ? "grid grid-cols-5" : "grid grid-cols-4")}
       >
         {tabs.map(({ href, label, icon: Icon, match, badge }) => {
           const on = match(pathname);

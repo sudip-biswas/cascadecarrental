@@ -5,7 +5,7 @@ import { createClient, getUser } from "@/lib/supabase/server";
 import { settleTripStatuses } from "@/lib/trips";
 import { hostEarningsCents, tripDays } from "@/lib/pricing";
 import { tripStatus } from "@/lib/trip-status";
-import { cn, formatCurrency, formatDateTime, formatRange, relativeDays } from "@/lib/utils";
+import { cn, formatCurrency, formatDay, formatTime, relativeDays, toDateKey } from "@/lib/utils";
 import { PageTitle } from "@/components/kit";
 import { RequestFull } from "@/components/host/RequestCard";
 import { TripTabs, type TripView } from "@/components/host/TripTabs";
@@ -73,14 +73,40 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
   );
 }
 
+/** "Today" / "Tomorrow" / "Tue Dec 28" */
+function dayHeader(iso: string): string {
+  const rel = relativeDays(iso);
+  if (rel === "Today" || rel === "Tomorrow") return rel;
+  return formatDay(iso);
+}
+
+/** Groups items by calendar day of a key date, preserving order. */
+function groupByDay<T>(items: T[], key: (t: T) => string): Array<{ header: string; trips: T[] }> {
+  const result: Array<{ header: string; trips: T[] }> = [];
+  const index = new Map<string, number>();
+  for (const item of items) {
+    const dk = toDateKey(key(item));
+    if (!index.has(dk)) {
+      index.set(dk, result.length);
+      result.push({ header: dayHeader(key(item)), trips: [] });
+    }
+    result[index.get(dk)!].trips.push(item);
+  }
+  return result;
+}
+
 function TripLine({ trip, detail }: { trip: HostTrip; detail: string }) {
   const status = tripStatus(trip, "host");
+  const v = trip.vehicle;
+  const carLabel = v
+    ? `${v.year} ${v.model}${v.license_plate ? ` · ${v.license_plate}` : ""}`
+    : "Car";
   return (
     <Link href={`/host/trips/${trip.id}`} className="flex items-center gap-3 rounded-[18px] bg-board p-3.5 hover:bg-line">
       <span aria-hidden className={cn("w-2 self-stretch rounded-[4px]", trip.status === "active" ? "bg-cobalt" : "bg-ink")} />
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">
-          {firstName(trip.guest?.full_name)} · {trip.vehicle?.model ?? "Car"}
+          {firstName(trip.guest?.full_name)} · {carLabel}
         </span>
         <span className="text-sm text-slate">
           {detail} · {status.label.toLowerCase()}
@@ -95,18 +121,20 @@ function TripLine({ trip, detail }: { trip: HostTrip; detail: string }) {
 }
 
 function UpcomingList({ trips, more = 0 }: { trips: HostTrip[]; more?: number }) {
+  const groups = groupByDay(trips, (t) => t.starts_at);
   return (
     <section className="flex flex-col gap-3 rounded-[30px] bg-white p-5 sm:p-6">
       <h2 className="text-[26px]">Upcoming</h2>
       {trips.length === 0 ? (
         <p className="rounded-[18px] bg-board p-3.5 text-[15px] text-slate">No confirmed trips coming up.</p>
       ) : (
-        trips.map((t) => (
-          <TripLine
-            key={t.id}
-            trip={t}
-            detail={`${formatRange(t.starts_at, t.ends_at)}, pick-up ${relativeDays(t.starts_at).toLowerCase()}`}
-          />
+        groups.map((group) => (
+          <div key={group.header} className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-slate">{group.header}</span>
+            {group.trips.map((t) => (
+              <TripLine key={t.id} trip={t} detail={`Pick-up · ${formatTime(t.starts_at)}`} />
+            ))}
+          </div>
         ))
       )}
       {more > 0 && (
@@ -130,15 +158,21 @@ function OnTheRoad({ trips }: { trips: HostTrip[] }) {
       </section>
     );
   }
+  const groups = groupByDay(trips, (t) => t.ends_at);
   return (
     <section className="flex flex-col gap-3 rounded-[30px] bg-mint p-5 text-ink sm:p-6">
       <h2 className="text-[26px]">On the road</h2>
-      {trips.map((t) => (
-        <TripLine
-          key={t.id}
-          trip={t}
-          detail={`back ${formatDateTime(t.ends_at)}, ${t.distance_included_mi * tripDays(t.starts_at, t.ends_at)} mi allowed`}
-        />
+      {groups.map((group) => (
+        <div key={group.header} className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-ink/60">{group.header}</span>
+          {group.trips.map((t) => (
+            <TripLine
+              key={t.id}
+              trip={t}
+              detail={`Back · ${formatTime(t.ends_at)} · ${t.distance_included_mi * tripDays(t.starts_at, t.ends_at)} mi`}
+            />
+          ))}
+        </div>
       ))}
     </section>
   );
