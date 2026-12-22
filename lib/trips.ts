@@ -8,7 +8,7 @@ import { notifyTrip, notifyTripLater, type TripEvent } from "@/lib/notify";
 import { holdDeposit } from "@/lib/charges";
 import { isPayOverTime } from "@/lib/pay-over-time";
 import { withBuffer } from "@/lib/trip-rules";
-import { sendDueScheduledMessages, syncTripMessagesLater } from "@/lib/scheduled-messages";
+import { sendDueScheduledMessages, sendAirportPickupOptionsLater, syncTripMessagesLater } from "@/lib/scheduled-messages";
 import { askForLicenceReviewLater } from "@/lib/guest-checks";
 import { allRows } from "@/lib/supabase/all-rows";
 import { pluralize } from "@/lib/utils";
@@ -254,6 +254,7 @@ export async function applyPaymentIntent(pi: Stripe.PaymentIntent) {
   if (event === "booked" || event === "accepted") {
     syncTripMessagesLater(trip.id, { sendDue: true });
     askForLicenceReviewLater(trip.id);
+    sendAirportPickupOptionsLater(trip.id);
   }
   return { ...trip, ...update };
 }

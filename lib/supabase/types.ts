@@ -557,6 +557,7 @@ export type Database = {
           booked_without_email: boolean;
           booked_without_dob: boolean;
           pickup_defaulted: boolean;
+          pickup_options_sent_at: string | null;
         };
         Insert: {
           id?: string;
@@ -616,6 +617,7 @@ export type Database = {
           booked_without_email?: boolean;
           booked_without_dob?: boolean;
           pickup_defaulted?: boolean;
+          pickup_options_sent_at?: string | null;
         };
         Update: {
           id?: string;
@@ -674,6 +676,7 @@ export type Database = {
           booked_without_email?: boolean;
           booked_without_dob?: boolean;
           pickup_defaulted?: boolean;
+          pickup_options_sent_at?: string | null;
         };
         Relationships: [
           {

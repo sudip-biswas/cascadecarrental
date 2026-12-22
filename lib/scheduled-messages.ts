@@ -256,7 +256,7 @@ function tripValues(trip: SendTrip): Record<string, string> {
 }
 
 /** The trip's conversation, started by the host if the guest hasn't written yet. */
-async function tripConversation(trip: SendTrip): Promise<string | null> {
+async function tripConversation(trip: Pick<SendTrip, "id" | "guest_id" | "host_id">): Promise<string | null> {
   const admin = createAdminClient();
   const find = () =>
     admin
@@ -375,4 +375,99 @@ export async function sendDueScheduledMessages(scope: { userId?: string; tripId?
     }
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Airport pickup-options message (Brief 31)
+// Sent immediately at booking for airport-area pickups, never via the cron.
+// ---------------------------------------------------------------------------
+
+const AIRPORT_PICKUP_OPTIONS_BODY =
+  "Hi, thanks for booking our car.\n" +
+  "Below are the airport delivery parking options we offer. These are determined based on convenience, parking cost efficiency and guest feedback.\n" +
+  "The first choice with a shuttle from the Airport Terminal is the SeaTac Double Tree hotel. We have a contract with them. The address is 18740 International Blvd, Seattle, WA 98188. It is a 10 minutes walk from the Airport Terminals but they also offer a free shuttle.\n" +
+  "Similar option is Country Inn & Suites by Radisson at SeaTac. The address is 3100 S 192nd St, Seattle, WA 98188. It's a 15 minutes walk from the airport. After hours is ok.\n" +
+  "The next free parking option is the Tukwila light rail station. It's one stop from the airport light rail. From the Airport terminal, follow signs for ground transportation and you will see signs for Light rail once you cross the skybridge and enter parking garage.\n" +
+  "Next free parking options is the YMCA parking lot, it's a quick Uber/bus ride from the airport gates. The address is\n" +
+  "3595 S 188th St, SeaTac, WA 98188.\n" +
+  "There are also other nearby hotel parking lots with free shuttles from the Terminal. Examples are: Crowne Plaza, Comfort Inn, SureStay, Red Roof Inn etc..\n" +
+  "Thank you and let me know if you have any questions.";
+
+/** True for airport-area pickup spots (kind airport/hotel/transit/other), false for car/home/custom. */
+function isAirportAreaPickup(trip: DeliveryTrip): boolean {
+  const kind = trip.pickup_spot_kind;
+  if (kind) return kind === "airport" || kind === "hotel" || kind === "transit" || kind === "other";
+  // Legacy trips without a spot kind: check the delivery address against known SeaTac-area names.
+  const addr = (trip.delivery_address ?? "").toLowerCase();
+  return (
+    addr.includes("seattle-tacoma international airport") ||
+    addr.includes("doubletree") ||
+    addr.includes("country inn") ||
+    addr.includes("tukwila") ||
+    addr.includes("ymca")
+  );
+}
+
+/**
+ * Sends the airport pickup-options message immediately after a booking
+ * confirms for a SeaTac-area pickup spot. Runs via after() so it never
+ * blocks the booking response. Idempotent: claims pickup_options_sent_at
+ * atomically and skips if already set.
+ */
+export function sendAirportPickupOptionsLater(tripId: string): void {
+  const run = async () => {
+    const admin = createAdminClient();
+
+    // Atomically claim the row. If another path already ran this, 0 rows come back.
+    const { data: claimed } = await admin
+      .from("trips")
+      .update({ pickup_options_sent_at: new Date().toISOString() })
+      .eq("id", tripId)
+      .is("pickup_options_sent_at", null)
+      .select("id, host_id, guest_id, status, payment_status, pickup_spot_kind, delivery_address");
+
+    if (!claimed?.length) return; // already sent or trip not found
+    const trip = claimed[0];
+
+    // Don't send if the trip isn't booked or isn't an airport-area pickup.
+    if (!isBooked(trip)) return;
+    if (!isAirportAreaPickup(trip as DeliveryTrip)) return;
+
+    const conversationId = await tripConversation(trip);
+    if (!conversationId) {
+      console.error("[pickup-options] send failed — no conversation for trip:", tripId);
+      return;
+    }
+
+    const { data: hostProfile } = await admin
+      .from("profiles")
+      .select("full_name, display_name")
+      .eq("id", trip.host_id)
+      .maybeSingle();
+
+    const { error } = await admin
+      .from("messages")
+      .insert({ conversation_id: conversationId, sender_id: trip.host_id, body: AIRPORT_PICKUP_OPTIONS_BODY });
+    if (error) throw error;
+
+    const host = guestHostName(hostProfile, "Your host");
+    await notify({
+      userId: trip.guest_id,
+      kind: "message",
+      title: `New message from ${host}`,
+      body: AIRPORT_PICKUP_OPTIONS_BODY.length > 280
+        ? `${AIRPORT_PICKUP_OPTIONS_BODY.slice(0, 277)}…`
+        : AIRPORT_PICKUP_OPTIONS_BODY,
+      href: `/messages/${conversationId}`,
+      tripId,
+      dedupeKey: `pickup-options:${tripId}`,
+      actionLabel: "Read message",
+    });
+  };
+  const safe = () => run().catch((err) => console.error("[pickup-options] send failed", tripId, err));
+  try {
+    after(safe);
+  } catch {
+    void safe();
+  }
 }
