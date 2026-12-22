@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ImagePlus, X } from "lucide-react";
+import { ArrowUp, ImagePlus, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Message } from "@/lib/supabase/types";
@@ -58,6 +58,11 @@ interface Props {
   quickReplies?: string[];
   header?: ReactNode;
   className?: string;
+  /**
+   * When true (guest, new conversation, no phone on file) an optional phone
+   * field is shown above the compose box. Never blocks sending.
+   */
+  capturePhone?: boolean;
 }
 
 /** Group consecutive messages by day for the date labels. */
@@ -83,10 +88,12 @@ export function MessageThread({
   quickReplies = [],
   header,
   className,
+  capturePhone = false,
 }: Props) {
   const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
   const [body, setBody] = useState("");
+  const [phoneDraft, setPhoneDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [photoUrls, setPhotoUrls] = useState(initialPhotoUrls);
   const [picks, setPicks] = useState<Pick[]>([]);
@@ -204,6 +211,11 @@ export function MessageThread({
       photos = await Promise.all(sendingPicks.map((p) => uploadPhoto(p.file)));
     } catch (err) {
       return undo(err instanceof Error ? err.message : "A photo didn't upload. Try again.");
+    }
+
+    // Fire-and-forget: save phone before the first message if the guest provided one.
+    if (capturePhone && phoneDraft.trim() && !conversationId) {
+      void createClient().from("profiles").update({ phone: phoneDraft.trim() }).eq("id", currentUserId);
     }
 
     const payload = { body: trimmed, photos };
@@ -336,6 +348,18 @@ export function MessageThread({
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {capturePhone && conversationId === null && (
+          <div className="flex items-center gap-2 rounded-[14px] bg-board px-3.5 py-0 h-10">
+            <Phone className="size-4 flex-none text-slate" strokeWidth={2} />
+            <input
+              type="tel"
+              value={phoneDraft}
+              onChange={(e) => setPhoneDraft(e.target.value)}
+              placeholder="Phone (optional) — so the host can reach you about pick-up"
+              className="flex-1 bg-transparent text-[14px] outline-none placeholder:text-quiet"
+            />
           </div>
         )}
         <form

@@ -44,6 +44,9 @@ export default async function NewMessagePage({
     redirect(`/login?redirectTo=${encodeURIComponent(here)}`);
   }
 
+  const { data: profile } = await supabase.from("profiles").select("phone").eq("id", user.id).maybeSingle();
+  const needsPhone = !profile?.phone;
+
   if (tripId) {
     const { data } = await supabase.from("trips").select(TRIP_SELECT).eq("id", tripId).maybeSingle();
     const trip = data as unknown as TripRow | null;
@@ -68,6 +71,7 @@ export default async function NewMessagePage({
         userId={user.id}
         start={{ tripId: trip.id }}
         quickReplies={role === "guest" ? GUEST_REPLIES : HOST_REPLIES}
+        capturePhone={role === "guest" ? needsPhone : false}
         header={
           <ThreadHeader otherName={other.full_name} trip={toThreadTrip(trip)} viewer={role} backHref={basePath} />
         }
@@ -94,6 +98,7 @@ export default async function NewMessagePage({
       basePath="/messages"
       userId={user.id}
       start={{ recipientId: host.id }}
+      capturePhone={needsPhone}
       header={<ThreadHeader otherName={host.full_name || "Host"} trip={null} viewer="guest" backHref="/messages" />}
     />
   );
@@ -105,6 +110,7 @@ function Composer({
   userId,
   start,
   quickReplies,
+  capturePhone,
   header,
 }: {
   otherName: string;
@@ -112,6 +118,7 @@ function Composer({
   userId: string;
   start: { tripId?: string; recipientId?: string };
   quickReplies?: string[];
+  capturePhone?: boolean;
   header: React.ReactNode;
 }) {
   return (
@@ -125,6 +132,7 @@ function Composer({
           start={start}
           basePath={basePath}
           quickReplies={quickReplies}
+          capturePhone={capturePhone}
           header={header}
           className="h-[calc(100dvh-70px)] rounded-none md:h-auto md:rounded-[28px]"
         />

@@ -25,7 +25,7 @@ export interface PanelData {
     name: string;
     avatar: string | null;
     joined: string | null;
-    /** Only for a host, once the trip is confirmed. */
+    /** Only populated for the host (any stage — inquiry or confirmed trip). */
     email: string | null;
     phone: string | null;
     licenceChecked: boolean;
@@ -77,7 +77,7 @@ export async function loadPanel(conversation: ConversationDetail): Promise<Panel
 
   const confirmed = !!trip && CONFIRMED.has(trip.status);
   const guestEmail =
-    viewer === "host" && confirmed
+    viewer === "host"
       ? (await admin.auth.admin.getUserById(conversation.other.id)).data?.user?.email ?? null
       : null;
   const other: PanelData["other"] = {
@@ -85,9 +85,9 @@ export async function loadPanel(conversation: ConversationDetail): Promise<Panel
     name: person?.full_name || conversation.other.full_name,
     avatar: person?.avatar_url ?? null,
     joined: person?.created_at ?? null,
-    // Hosts can contact the guest about a confirmed trip, as on the trip page.
+    // Hosts see the guest's contact details at any stage (inquiry or confirmed trip).
     email: guestEmail,
-    phone: viewer === "host" && confirmed ? (person?.phone ?? null) : null,
+    phone: viewer === "host" ? (person?.phone ?? null) : null,
     licenceChecked: !!person?.driving_license_verified,
   };
 
@@ -149,6 +149,21 @@ function When({ iso }: { iso: string }) {
       <span className="block whitespace-nowrap">{formatDay(iso)}</span>
       <span className="figures block font-semibold">{formatTime(iso)}</span>
     </>
+  );
+}
+
+/** Contact link that shows the actual phone/email value as the label (truncated, with title tooltip). */
+function ContactLink({ href, icon, value }: { href: string; icon: React.ReactNode; value: string }) {
+  return (
+    <a
+      href={href}
+      rel="noreferrer"
+      title={value}
+      className="flex h-11 items-center gap-2 overflow-hidden rounded-[14px] bg-board px-3.5 text-[15px] font-bold transition-colors hover:bg-line [&_svg]:size-[18px] [&_svg]:flex-none"
+    >
+      {icon}
+      <span className="truncate">{value}</span>
+    </a>
   );
 }
 
@@ -221,7 +236,15 @@ export function TripPanel({ data, className }: { data: PanelData; className?: st
             </div>
           )
         ) : (
-          <p className="rounded-[18px] bg-board p-3.5 text-[15px] text-slate">Not booked yet. They&apos;re asking before they book.</p>
+          <>
+            {(data.other.phone || data.other.email) && (
+              <div className="flex flex-col gap-1.5">
+                {data.other.phone && <ContactLink href={`tel:${data.other.phone}`} icon={<Phone />} value={data.other.phone} />}
+                {data.other.email && <ContactLink href={`mailto:${data.other.email}`} icon={<Mail />} value={data.other.email} />}
+              </div>
+            )}
+            <p className="rounded-[18px] bg-board p-3.5 text-[15px] text-slate">Not booked yet. They&apos;re asking before they book.</p>
+          </>
         )}
       </div>
     );
@@ -278,16 +301,8 @@ export function TripPanel({ data, className }: { data: PanelData; className?: st
             Directions
           </QuickLink>
         )}
-        {data.other.phone && (
-          <QuickLink href={`tel:${data.other.phone}`} icon={<Phone />} external>
-            Call {data.other.name.split(" ")[0]}
-          </QuickLink>
-        )}
-        {data.other.email && (
-          <QuickLink href={`mailto:${data.other.email}`} icon={<Mail />} external>
-            Email {data.other.name.split(" ")[0]}
-          </QuickLink>
-        )}
+        {data.other.phone && <ContactLink href={`tel:${data.other.phone}`} icon={<Phone />} value={data.other.phone} />}
+        {data.other.email && <ContactLink href={`mailto:${data.other.email}`} icon={<Mail />} value={data.other.email} />}
       </div>
     </div>
   );
