@@ -40,6 +40,7 @@ import {
   isClosedOn,
   overlapsRanges,
   snapTime,
+  timeFits,
   timesOn,
   tripRuleProblem,
   type TripRules,
@@ -248,7 +249,12 @@ export function CarBooking({
     setUntil(nextUntil);
     // Move the times into the host's hours for the new days.
     let nextFromTime = nextFrom ? snapTime(hours, nextFrom, fromTime) : fromTime;
-    const nextUntilTime = nextUntil ? snapTime(hours, nextUntil, untilTime) : untilTime;
+    // Only snap the return time when it's genuinely outside the host's hours for the new date.
+    // If it already fits, leave it alone — the guest chose it.
+    const nextUntilTime =
+      nextUntil && !timeFits(hours, nextUntil, untilTime)
+        ? snapTime(hours, nextUntil, untilTime)
+        : untilTime;
     // Snap the pickup time past the advance notice window so today never defaults to a past slot.
     if (nextFrom) {
       const valid = validPickupTimes(nextFrom);
@@ -325,7 +331,13 @@ export function CarBooking({
         onTimeChange={changeTimes}
         isDisabled={insideNotice}
         booked={nights}
-        timeOptions={(key) => key ? validPickupTimes(key) : timesOn(hours, key)}
+        timeOptions={(key) => {
+          if (!key) return timesOn(hours, undefined);
+          // Apply advance-notice filter only to the pickup date.
+          // The return date uses host hours only — the guest isn't making a new pickup.
+          if (key === from) return validPickupTimes(key);
+          return timesOn(hours, key);
+        }}
         note={from && until ? (problem ?? hoursHint(hours, from, until) ?? undefined) : undefined}
       />
 
