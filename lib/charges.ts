@@ -9,7 +9,7 @@ import { formatCurrency } from "@/lib/utils";
 const DAY_MS = 86_400_000;
 
 /** The deposit hold is let go this long after the trip ends, if nothing is open. */
-const DEPOSIT_RELEASE_HOURS = 48;
+export const DEPOSIT_RELEASE_HOURS = 48;
 
 export type ChargeResult = { ok: true; fromDeposit: boolean } | { ok: false; error: string };
 

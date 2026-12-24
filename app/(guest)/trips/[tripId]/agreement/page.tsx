@@ -9,7 +9,13 @@ import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdmin } from "@/app/(host)/host/admin/_lib/admin";
 import { loadDrivers } from "@/lib/drivers";
-import { PROTECTION_DAILY_CENTS, tripDays } from "@/lib/pricing";
+import {
+  PROTECTION_DAILY_CENTS,
+  PROTECTION_OUT_OF_POCKET,
+  PROTECTION_PLAN_NAMES,
+  tripDays,
+} from "@/lib/pricing";
+import { DEPOSIT_RELEASE_HOURS } from "@/lib/charges";
 import { NO_INDEX } from "@/lib/site";
 import type { Trip, TripInspection } from "@/lib/supabase/types";
 import { formatCurrency, formatDate, formatDateTime, formatPrice, pluralize, zonedInstant } from "@/lib/utils";
@@ -41,8 +47,6 @@ type AgreementTrip = Trip & {
 
 const SELECT =
   "*, vehicle:vehicles(make, model, year, trim, color, license_plate, vin, fuel_type, min_age, location_address), host:profiles!host_id(full_name), guest:profiles!guest_id(full_name, driving_license_verified)";
-
-const PLAN_NAME = { basic: "Basic", standard: "Standard", premium: "Premium" } as const;
 
 const STAGE: Record<TripInspection["kind"], string> = { pickup: "Check-in", return: "Check-out" };
 
@@ -133,6 +137,22 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
     includedMi: trip.distance_included_mi * days,
     extraMileFeeCents: trip.extra_mile_fee_cents,
   });
+
+  // Protection plan display values
+  const planName = trip.protection_plan ? PROTECTION_PLAN_NAMES[trip.protection_plan] : null;
+  const oop = trip.protection_plan ? PROTECTION_OUT_OF_POCKET[trip.protection_plan] : undefined;
+  // Complete plan has null out-of-pocket (meaning $0)
+  const oopDisplay = oop === null ? "$0" : oop !== undefined ? formatCurrency(oop * 100) : null;
+
+  // Deposit: Complete plan waives it; always show the term
+  const isCompletePlan = trip.protection_plan === "premium";
+  const hasDeposit = trip.deposit_cents > 0;
+
+  // Cancellation policy, in the same words checkout uses
+  const cancelPolicy =
+    trip.rate_type === "refundable"
+      ? "Free cancellation until pick-up — cancel any time before pick-up for a full refund."
+      : "Pay-now rate: free to cancel for 24 hours after the booking is confirmed. No refund after that.";
 
   return (
     <Container className="flex max-w-[760px] flex-col gap-4 pt-6 pb-12 sm:pt-8 print:max-w-none print:p-0">
@@ -227,7 +247,11 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
                 {trip.guest?.driving_license_verified ? "Licence checked by Cascade" : "Licence not checked yet"}
               </span>
             </Field>
-            <Field label="Host, the car's owner">{host}</Field>
+            <Field label="Owner">
+              CASCADE FLEET LLC
+              <span className="block text-[13px] font-semibold text-slate">Owner of the vehicle (item 14)</span>
+            </Field>
+            <Field label="Your host (contact)">{host}</Field>
             {approved.map((d) => (
               <Field key={d.id} label="Added driver">
                 {d.full_name}
@@ -245,22 +269,43 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
         <Divider />
 
         <Section title="Protection">
-          <p className="text-[15px]">
-            {trip.protection_plan ? (
+          {/* Out-of-pocket maximum — matches Turo's PLEASE NOTE prominence */}
+          <div className="rounded-[16px] bg-board px-4 py-3 text-[15px]">
+            {planName ? (
               <>
-                <strong>{PLAN_NAME[trip.protection_plan]} plan</strong>, {formatPrice(PROTECTION_DAILY_CENTS[trip.protection_plan])} a
-                day, bought at booking.
+                <strong>{planName} plan</strong>, {formatPrice(PROTECTION_DAILY_CENTS[trip.protection_plan!])} a day, bought at
+                booking.{" "}
+                If the car is damaged, the most you pay toward it is <strong>{oopDisplay}</strong> — the {planName} plan&apos;s
+                out-of-pocket maximum. That holds whoever&apos;s fault the damage is.
               </>
             ) : (
               <>
-                <strong>No protection plan.</strong> The guest&apos;s own insurance covers the car, or the guest does.
+                <strong>No protection plan.</strong> If the car is damaged or stolen, you may be responsible for up to the full value
+                of the vehicle, whoever&apos;s fault it is.
               </>
             )}
+          </div>
+          <p className="text-[15px] text-slate">
+            Liability coverage: state minimum liability insurance is in force for this trip, covering harm caused to other people or
+            their property. This is separate from the protection plans above, which cap your exposure for damage to Cascade&apos;s car.
           </p>
-          {trip.deposit_cents > 0 && (trip.deposit_status === "held" || trip.deposit_status === "released") && (
+          {/* Deposit — always stated */}
+          {hasDeposit && (
             <p className="text-[15px] text-slate">
-              A {formatCurrency(trip.deposit_cents)} deposit{" "}
-              {trip.deposit_status === "held" ? "is held on the guest's card until after the trip." : "was held and has been released."}
+              {isCompletePlan ? (
+                <>No deposit is held on this trip — your {planName} plan waives it.</>
+              ) : (
+                <>
+                  A {formatCurrency(trip.deposit_cents)} security deposit hold is placed on the guest&apos;s card at pick-up and
+                  released {DEPOSIT_RELEASE_HOURS} hours after the trip ends when nothing is owed.
+                </>
+              )}
+              {" "}
+              {(trip.deposit_status === "held" || trip.deposit_status === "released") && (
+                <span>
+                  (The deposit {trip.deposit_status === "held" ? "is currently held" : "has been released"}.)
+                </span>
+              )}
             </p>
           )}
         </Section>
@@ -284,6 +329,9 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
             <Divider className="mt-1" />
             <PriceRow strong label="Trip total" value={formatCurrency(trip.total_cents)} />
           </div>
+          <p className="text-[13px] text-slate">
+            Cancellation: {cancelPolicy}
+          </p>
         </Section>
 
         <Divider />
@@ -306,8 +354,9 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
         </Section>
 
         <p className="text-[13px] text-slate">
-          Booking this trip on Cascade means the guest and every added driver agree to these rules, and the host agrees to
-          hand over the car as listed. Quote #{receiptNumber(trip.id)} in any message about it.
+          Booking this trip on Cascade means the guest and every added driver agree to these rules, and the host agrees to hand over
+          the car as listed. This agreement is governed by the laws of the State of Washington. Quote #{receiptNumber(trip.id)} in
+          any message about it.
         </p>
       </Tile>
     </Container>

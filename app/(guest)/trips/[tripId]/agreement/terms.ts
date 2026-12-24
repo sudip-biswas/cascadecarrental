@@ -71,6 +71,7 @@ export function agreementTerms(t: TermsInput): Term[] {
       body: [
         "Return the car at the time and place on this page. Need longer? Ask from the trip page before the trip ends.",
         "A late return without the host's OK can be charged, and so can the cost of a next trip it spoils.",
+        "Normal wear and tear does not count as damage.",
       ],
     },
     {
@@ -86,13 +87,33 @@ export function agreementTerms(t: TermsInput): Term[] {
         "Stop somewhere safe. If anyone is hurt or the car can't be driven, call 911, and get a police report for any crash.",
         `Take photos and tell ${t.host} in the trip messages straight away, within 24 hours at the latest. Don't have the car repaired yourself.`,
         `Cascade doesn't run a roadside service. For a flat, a dead battery or a breakdown, message ${t.host}, who arranges help.`,
+        "Don't alter or tamper with the car. If the car seems unsafe at any point, stop driving it and message the host straight away.",
       ],
     },
     {
-      title: "Charges after the trip",
+      title: "Damage and theft",
       body: [
+        `Damage to the car or theft of it while it is with the guest — from check-in until check-out — is the guest's to cover, up to their protection plan's out-of-pocket maximum, or up to the full value of the car with no plan. This applies whoever caused the damage.`,
         `Charges come within ${CHARGE_WINDOW_DAYS} days of the trip, damage claims within ${CLAIM_WINDOW_DAYS} and tolls and tickets within ${TOLL_WINDOW_DAYS}, with photos or receipts. The guest can pay a charge or dispute it, and Cascade looks at both sides.`,
-        "Damage is the guest's to cover, through their protection plan if they took one, or their own insurance or their own pocket if not.",
+      ],
+    },
+    {
+      title: "Personal belongings",
+      body: [
+        "Anything left in the car is the guest's own responsibility. Cascade and the host are not liable for belongings lost or damaged in the car.",
+      ],
+    },
+    {
+      title: "The host's part",
+      body: [
+        `${t.host} hands over the car roadworthy, registered and insured, at the place and time on this page, with the fuel or charge level agreed.`,
+        `${t.host} will tell the guest about any known problems with the car before the trip starts.`,
+      ],
+    },
+    {
+      title: "Telematics",
+      body: [
+        "The car has a device that records location, speed, mileage and vehicle health during the trip. By driving the car the guest accepts this, and will let any added drivers and passengers know.",
       ],
     },
     {
