@@ -5,6 +5,8 @@ const DAY_MS = 86_400_000;
 
 /** A charge the guest doesn't answer is collected after this long. */
 export const AUTO_CHARGE_DAYS = 3;
+/** The deposit hold is released this long after the trip ends, if nothing is open. */
+export const DEPOSIT_RELEASE_HOURS = 48;
 /** Most charges can be sent for this long after the trip ends. */
 export const CHARGE_WINDOW_DAYS = 7;
 /** Tolls and tickets arrive late, so they get longer. */

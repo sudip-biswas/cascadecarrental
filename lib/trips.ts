@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Trip } from "@/lib/supabase/types";
 import { stripe } from "@/lib/stripe/server";
@@ -168,7 +169,7 @@ export async function applyPaymentIntent(pi: Stripe.PaymentIntent) {
   const admin = createAdminClient();
   const { data: trip } = await admin
     .from("trips")
-    .select("id, status, payment_status, paid_with")
+    .select("id, status, payment_status, paid_with, starts_at, deposit_cents, deposit_status")
     .eq("stripe_payment_intent_id", pi.id)
     .maybeSingle();
   if (!trip) return null;
@@ -255,6 +256,12 @@ export async function applyPaymentIntent(pi: Stripe.PaymentIntent) {
     syncTripMessagesLater(trip.id, { sendDue: true });
     askForLicenceReviewLater(trip.id);
     sendAirportPickupOptionsLater(trip.id);
+    // Same-day bookings: attempt the deposit hold immediately so it doesn't
+    // wait for the next settle pass. Fire-and-forget; holdDeposit never throws.
+    const msUntilStart = new Date(trip.starts_at).getTime() - Date.now();
+    if (trip.deposit_cents > 0 && trip.deposit_status === "none" && msUntilStart < 24 * 60 * 60 * 1000 && msUntilStart > 0) {
+      after(() => holdDeposit(trip.id));
+    }
   }
   return { ...trip, ...update };
 }
@@ -327,6 +334,10 @@ export interface SettleResult {
   paidOut: number;
   /** Trips whose missed-webhook was caught by the reconciliation pass and self-healed. */
   healed?: number;
+  /** Deposit holds placed on approved trips starting within 24 hours. */
+  depositsSoon?: number;
+  /** Failed deposit holds retried (up to 3 total attempts). */
+  depositsRetried?: number;
 }
 
 const PAYOUT_SELECT = "id, host_id, subtotal_cents, stripe_charge_id";
@@ -382,6 +393,39 @@ async function settle(scope: string | null): Promise<SettleResult> {
   // holdDeposit never throws, so one card can't stop the rest.
   await Promise.all((started ?? []).map((t) => holdDeposit(t.id)));
   result.started = started?.length ?? 0;
+
+  // Deposit "starting soon": place holds for approved trips starting within the next 24 hours
+  // that haven't been held yet. This runs the hold the day before pick-up so it's in place
+  // before guests arrive, rather than waiting until starts_at exactly.
+  const startingSoonCutoff = new Date(Date.now() + 24 * HOUR).toISOString();
+  const { data: depositSoon } = await scoped(
+    admin
+      .from("trips")
+      .select("id")
+      .eq("status", "approved")
+      .eq("payment_status", "captured")
+      .eq("deposit_status", "none")
+      .gt("deposit_cents", 0)
+      .gt("starts_at", now)
+      .lte("starts_at", startingSoonCutoff)
+  );
+  await Promise.all((depositSoon ?? []).map((t) => holdDeposit(t.id)));
+  result.depositsSoon = depositSoon?.length ?? 0;
+
+  // Deposit retry: re-attempt for approved/active trips whose hold failed with fewer than
+  // 3 attempts so far. holdDeposit's guard handles the attempt cap.
+  const { data: depositRetry } = await scoped(
+    admin
+      .from("trips")
+      .select("id")
+      .in("status", ["approved", "active"])
+      .eq("payment_status", "captured")
+      .eq("deposit_status", "failed")
+      .lt("deposit_hold_attempts", 3)
+      .gt("deposit_cents", 0)
+  );
+  await Promise.all((depositRetry ?? []).map((t) => holdDeposit(t.id)));
+  result.depositsRetried = depositRetry?.length ?? 0;
 
   // Reconcile: for every pending or authorized trip with a PI, check Stripe truth.
   // Catches two missed-webhook scenarios before the lapse check runs:

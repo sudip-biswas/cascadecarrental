@@ -220,7 +220,7 @@ export default async function HostTripPage({ params, searchParams }: PageProps<"
                   {trip.protection_plan ? `${PROTECTION_LABEL[trip.protection_plan]} plan` : "No protection plan"}
                 </span>
                 {trip.deposit_cents > 0 && (
-                  <span className="text-slate">
+                  <span className={cn("text-slate", trip.deposit_status === "failed" && "font-semibold text-peach-ink")}>
                     {formatCurrency(trip.deposit_cents)} deposit, {depositLine(trip.deposit_status)}.
                   </span>
                 )}

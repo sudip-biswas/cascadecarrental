@@ -36,7 +36,7 @@ import { DeliverySection, type Place } from "./DeliverySection";
 import { DriverSection } from "./DriverSection";
 import { PromoField, type AppliedPromo } from "./PromoField";
 import { driverCheck, needsAge, type DriverRules } from "./rules";
-import { TOLL_WINDOW_DAYS } from "@/lib/charge-windows";
+import { DEPOSIT_RELEASE_HOURS, TOLL_WINDOW_DAYS } from "@/lib/charge-windows";
 import { CAR_SPOT, quotePickup, type PickupChoice, type PickupOption } from "@/lib/locations";
 import { PAID_WITH_LABEL, PAY_OVER_TIME, isPayOverTime, payOverTimeEnabled } from "@/lib/pay-over-time";
 import { CardOnFile, PayOverTimeNote, pendingNoteKey } from "./PayOverTime";
@@ -756,7 +756,7 @@ function CheckoutLayout({
           </p>
           {vehicle.deposit_cents > 0 && plan !== "premium" && (
             <Notice tone="peach">
-              A {formatPrice(vehicle.deposit_cents)} refundable hold is placed at pick-up and released after return. Waived with Complete.
+              A {formatPrice(vehicle.deposit_cents)} deposit hold is placed on your card the day before pick-up and released within {DEPOSIT_RELEASE_HOURS} hours after your return. It&apos;s a hold, not a charge. Waived with Complete.
             </Notice>
           )}
           <p className="px-1 text-[13px] leading-snug text-slate">

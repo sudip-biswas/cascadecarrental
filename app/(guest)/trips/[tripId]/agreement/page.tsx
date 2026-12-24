@@ -296,8 +296,8 @@ export default async function AgreementPage({ params }: PageProps<"/trips/[tripI
                 <>No deposit is held on this trip — your {planName} plan waives it.</>
               ) : (
                 <>
-                  A {formatCurrency(trip.deposit_cents)} security deposit hold is placed on the guest&apos;s card at pick-up and
-                  released {DEPOSIT_RELEASE_HOURS} hours after the trip ends when nothing is owed.
+                  A {formatCurrency(trip.deposit_cents)} security deposit hold is placed on the guest&apos;s card the day before
+                  pick-up and released within {DEPOSIT_RELEASE_HOURS} hours after the trip ends when nothing is owed.
                 </>
               )}
               {" "}

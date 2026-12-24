@@ -543,6 +543,7 @@ export type Database = {
           deposit_cents: number;
           deposit_payment_intent_id: string | null;
           deposit_status: "none" | "held" | "released" | "captured" | "failed";
+          deposit_hold_attempts: number;
           pickup_reminded_at: string | null;
           checks_reminded_at: string | null;
           return_reminded_at: string | null;
@@ -603,6 +604,7 @@ export type Database = {
           deposit_cents?: number;
           deposit_payment_intent_id?: string | null;
           deposit_status?: "none" | "held" | "released" | "captured" | "failed";
+          deposit_hold_attempts?: number;
           pickup_reminded_at?: string | null;
           checks_reminded_at?: string | null;
           return_reminded_at?: string | null;
@@ -662,6 +664,7 @@ export type Database = {
           deposit_cents?: number;
           deposit_payment_intent_id?: string | null;
           deposit_status?: "none" | "held" | "released" | "captured" | "failed";
+          deposit_hold_attempts?: number;
           pickup_reminded_at?: string | null;
           checks_reminded_at?: string | null;
           return_reminded_at?: string | null;

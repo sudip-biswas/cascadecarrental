@@ -1,15 +1,15 @@
 import type Stripe from "stripe";
-import { AUTO_CHARGE_DAYS } from "@/lib/charge-windows";
+import { AUTO_CHARGE_DAYS, DEPOSIT_RELEASE_HOURS } from "@/lib/charge-windows";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ChargeKind, TripCharge } from "@/lib/supabase/types";
 import { stripe } from "@/lib/stripe/server";
 import { notify, notifyTrip } from "@/lib/notify";
 import { formatCurrency } from "@/lib/utils";
 
-const DAY_MS = 86_400_000;
+// Re-export so callers can import DEPOSIT_RELEASE_HOURS from either charges or charge-windows.
+export { DEPOSIT_RELEASE_HOURS };
 
-/** The deposit hold is let go this long after the trip ends, if nothing is open. */
-export const DEPOSIT_RELEASE_HOURS = 48;
+const DAY_MS = 86_400_000;
 
 export type ChargeResult = { ok: true; fromDeposit: boolean } | { ok: false; error: string };
 
@@ -40,7 +40,7 @@ async function loadPayer(tripId: string) {
   const { data } = await createAdminClient()
     .from("trips")
     .select(
-      "id, status, guest_id, host_id, deposit_cents, deposit_status, deposit_payment_intent_id, stripe_payment_method_id, guest:profiles!guest_id(stripe_customer_id), host:profiles!host_id(stripe_account_id), vehicle:vehicles(year, make, model)"
+      "id, status, guest_id, host_id, deposit_cents, deposit_status, deposit_hold_attempts, deposit_payment_intent_id, stripe_payment_method_id, guest:profiles!guest_id(stripe_customer_id), host:profiles!host_id(stripe_account_id), vehicle:vehicles(year, make, model)"
     )
     .eq("id", tripId)
     .maybeSingle();
@@ -52,6 +52,7 @@ async function loadPayer(tripId: string) {
         host_id: string;
         deposit_cents: number;
         deposit_status: "none" | "held" | "released" | "captured" | "failed";
+        deposit_hold_attempts: number;
         deposit_payment_intent_id: string | null;
         stripe_payment_method_id: string | null;
         guest: { stripe_customer_id: string | null } | null;
@@ -120,18 +121,29 @@ export async function followClaim(chargeId: string, outcome: "paid" | "disputed"
   if (data && outcome === "paid") await notifyTrip(data.trip_id, "claim_settled", { key: data.id });
 }
 
-/** Places the car's security deposit hold when a trip starts. Never throws. */
+/**
+ * Places the car's security deposit hold. Called at trip start, the day
+ * before pick-up (starting-soon sweep), and right at booking for same-day
+ * trips. Retries when deposit_status is "failed" and fewer than 3 attempts
+ * have been made. Never throws.
+ */
 export async function holdDeposit(tripId: string): Promise<void> {
   const admin = createAdminClient();
   try {
     const trip = await loadPayer(tripId);
-    if (!trip || trip.deposit_cents <= 0 || trip.deposit_status !== "none") return;
+    if (!trip || trip.deposit_cents <= 0) return;
     if (trip.status !== "approved" && trip.status !== "active") return;
+    // Allow retries on "failed" with fewer than 3 attempts; ignore all other non-"none" statuses.
+    const canRetry = trip.deposit_status === "failed" && trip.deposit_hold_attempts < 3;
+    if (trip.deposit_status !== "none" && !canRetry) return;
 
     const customer = trip.guest?.stripe_customer_id;
     if (!customer || !trip.stripe_payment_method_id) throw new Error("No saved card for this trip.");
 
     const car = trip.vehicle ? `${trip.vehicle.year} ${trip.vehicle.make} ${trip.vehicle.model}` : "car";
+    // Each attempt uses its own idempotency key so a stale retry doesn't return
+    // the previous failed result.
+    const attemptNum = trip.deposit_hold_attempts + 1;
     const pi = await stripe.paymentIntents.create(
       {
         amount: trip.deposit_cents,
@@ -145,25 +157,33 @@ export async function holdDeposit(tripId: string): Promise<void> {
         description: `Security deposit, ${car}`,
         metadata: { trip_id: trip.id, kind: "deposit" },
       },
-      { idempotencyKey: `deposit-${trip.id}` }
+      { idempotencyKey: `deposit-${trip.id}-${attemptNum}` }
     );
     if (pi.status !== "requires_capture") {
-      await admin.from("trips").update({ deposit_status: "failed", deposit_payment_intent_id: pi.id }).eq("id", trip.id);
+      await admin
+        .from("trips")
+        .update({ deposit_status: "failed", deposit_payment_intent_id: pi.id, deposit_hold_attempts: attemptNum })
+        .eq("id", trip.id)
+        .in("deposit_status", ["none", "failed"]);
+      await notifyTrip(trip.id, "deposit_hold_failed", { amountCents: trip.deposit_cents });
       return;
     }
     await admin
       .from("trips")
-      .update({ deposit_status: "held", deposit_payment_intent_id: pi.id })
+      .update({ deposit_status: "held", deposit_payment_intent_id: pi.id, deposit_hold_attempts: attemptNum })
       .eq("id", trip.id)
-      .eq("deposit_status", "none");
+      .in("deposit_status", ["none", "failed"]);
     await notifyTrip(trip.id, "deposit_held", { amountCents: trip.deposit_cents });
   } catch (err) {
     console.error("[charges] deposit hold failed", tripId, err);
+    const trip = await loadPayer(tripId).catch(() => null);
+    const attempts = (trip?.deposit_hold_attempts ?? 0) + 1;
     await admin
       .from("trips")
-      .update({ deposit_status: "failed", deposit_payment_intent_id: failedIntentId(err) })
+      .update({ deposit_status: "failed", deposit_payment_intent_id: failedIntentId(err), deposit_hold_attempts: attempts })
       .eq("id", tripId)
-      .eq("deposit_status", "none");
+      .in("deposit_status", ["none", "failed"]);
+    await notifyTrip(tripId, "deposit_hold_failed", { amountCents: trip?.deposit_cents });
   }
 }
 

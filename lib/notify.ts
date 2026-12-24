@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CHARGE_WINDOW_DAYS, CLAIM_WINDOW_DAYS, TOLL_WINDOW_DAYS } from "@/lib/charge-windows";
+import { CHARGE_WINDOW_DAYS, CLAIM_WINDOW_DAYS, DEPOSIT_RELEASE_HOURS, TOLL_WINDOW_DAYS } from "@/lib/charge-windows";
 import { sendEmail } from "@/lib/email";
 import { messagePreview } from "@/lib/message-photos";
 import { CLOSED_ACCOUNT_NAME, formatCurrency, formatDateTime, formatRange } from "@/lib/utils";
@@ -124,6 +124,7 @@ export type TripEvent =
   | "charge_disputed"
   | "charge_failed"
   | "deposit_held"
+  | "deposit_hold_failed"
   | "deposit_released"
   | "claim_reported_by_host"
   | "claim_reported_by_guest"
@@ -242,7 +243,23 @@ export async function notifyTrip(
       await toGuest(`We couldn't charge ${amount}`, `Your card on file was declined for a charge from ${host}. Pay it from your trip page.`, "Pay the charge");
       return;
     case "deposit_held":
-      await toGuest(`${amount} deposit held`, `It's a hold on your card, not a charge, and it's released a couple of days after you return the ${car}.`);
+      await toGuest(
+        `${amount} deposit hold placed`,
+        `The ${amount} deposit hold mentioned at booking is now on your card — it's a hold, not a charge. It's released within ${DEPOSIT_RELEASE_HOURS} hours after you return the ${car}.`
+      );
+      return;
+    case "deposit_hold_failed":
+      await Promise.all([
+        toGuest(
+          `Deposit hold didn't go through`,
+          `We couldn't place the ${amount} deposit hold on your card. Please check your payment method from your trip page. Charges after the trip go to your card directly instead.`,
+          "Check your trip"
+        ),
+        toHost(
+          `Deposit hold failed — ${guest}`,
+          `We couldn't place the deposit hold on ${guest}'s card. Charges from the trip will go to their card directly instead.`
+        ),
+      ]);
       return;
     case "deposit_released":
       await toGuest("Your deposit is released", `The ${amount} hold for the ${car} is gone from your card. Banks can take a few days to show it.`);
