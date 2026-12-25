@@ -407,11 +407,18 @@ function matchesSeatac(text: string): boolean {
   return SEATAC_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
-/** True for airport-area pickup spots (kind airport/hotel/transit/other), false for car/home/custom. */
+/**
+ * True when the pickup is at a SeaTac-area airport spot.
+ * Explicit non-car kinds (airport/hotel/transit/other) → always true.
+ * Explicit residential kinds (home/custom) → always false.
+ * kind "car" or null says nothing about where the pickup happens
+ * (in production every trip is "car") → decide from the location text.
+ */
 function isAirportAreaPickup(trip: DeliveryTrip): boolean {
   const kind = trip.pickup_spot_kind;
-  if (kind) return kind === "airport" || kind === "hotel" || kind === "transit" || kind === "other";
-  // Legacy / kind="car" trips: check both pickup_location and delivery_address.
+  if (kind === "airport" || kind === "hotel" || kind === "transit" || kind === "other") return true;
+  if (kind === "home" || kind === "custom") return false;
+  // kind "car" or null — fall through to the location text.
   return matchesSeatac(trip.pickup_location ?? "") || matchesSeatac(trip.delivery_address ?? "");
 }
 
@@ -448,9 +455,17 @@ export function sendAirportPickupOptionsLater(tripId: string): void {
     if (!claimed?.length) return; // race: another call beat us
     const trip = row;
 
+    const releaseClaim = async (reason: string) => {
+      console.error("[pickup-options]", reason, "— releasing claim for retry:", tripId);
+      await admin
+        .from("trips")
+        .update({ pickup_options_sent_at: null })
+        .eq("id", tripId);
+    };
+
     const conversationId = await tripConversation(trip);
     if (!conversationId) {
-      console.error("[pickup-options] send failed — no conversation for trip:", tripId);
+      await releaseClaim("no conversation found");
       return;
     }
 
@@ -463,7 +478,10 @@ export function sendAirportPickupOptionsLater(tripId: string): void {
     const { error } = await admin
       .from("messages")
       .insert({ conversation_id: conversationId, sender_id: trip.host_id, body: AIRPORT_PICKUP_OPTIONS_BODY });
-    if (error) throw error;
+    if (error) {
+      await releaseClaim(`messages insert failed: ${error.message}`);
+      throw error;
+    }
 
     const host = guestHostName(hostProfile, "Your host");
     await notify({
