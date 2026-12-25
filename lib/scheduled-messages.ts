@@ -27,7 +27,7 @@ export function sendTime(t: Pick<MessageTemplate, "event" | "offset_minutes" | "
   return new Date(anchor + sign * t.offset_minutes * 60_000);
 }
 
-type DeliveryTrip = Pick<Trip, "delivery_address" | "pickup_spot_kind">;
+type DeliveryTrip = Pick<Trip, "delivery_address" | "pickup_spot_kind" | "pickup_location">;
 
 export function matchesTripType(type: TripType, trip: DeliveryTrip): boolean {
   // Trips booked before pickup spots carry only the address.
@@ -54,7 +54,7 @@ const LATE_START_MS = 15 * 60 * 1000;
 const TOO_LATE_MS = 36 * 60 * 60 * 1000;
 
 const SYNC_TRIP_SELECT =
-  "id, host_id, guest_id, vehicle_id, status, payment_status, starts_at, ends_at, approved_at, created_at, delivery_address, pickup_spot_kind";
+  "id, host_id, guest_id, vehicle_id, status, payment_status, starts_at, ends_at, approved_at, created_at, delivery_address, pickup_spot_kind, pickup_location";
 
 type SyncTrip = Pick<
   Trip,
@@ -70,6 +70,7 @@ type SyncTrip = Pick<
   | "created_at"
   | "delivery_address"
   | "pickup_spot_kind"
+  | "pickup_location"
 >;
 
 const isBooked = (trip: Pick<Trip, "status" | "payment_status">) =>
@@ -393,19 +394,25 @@ const AIRPORT_PICKUP_OPTIONS_BODY =
   "There are also other nearby hotel parking lots with free shuttles from the Terminal. Examples are: Crowne Plaza, Comfort Inn, SureStay, Red Roof Inn etc..\n" +
   "Thank you and let me know if you have any questions.";
 
+const SEATAC_KEYWORDS = [
+  "seattle-tacoma international airport",
+  "doubletree",
+  "country inn",
+  "tukwila",
+  "ymca",
+];
+
+function matchesSeatac(text: string): boolean {
+  const lower = text.toLowerCase();
+  return SEATAC_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
 /** True for airport-area pickup spots (kind airport/hotel/transit/other), false for car/home/custom. */
 function isAirportAreaPickup(trip: DeliveryTrip): boolean {
   const kind = trip.pickup_spot_kind;
   if (kind) return kind === "airport" || kind === "hotel" || kind === "transit" || kind === "other";
-  // Legacy trips without a spot kind: check the delivery address against known SeaTac-area names.
-  const addr = (trip.delivery_address ?? "").toLowerCase();
-  return (
-    addr.includes("seattle-tacoma international airport") ||
-    addr.includes("doubletree") ||
-    addr.includes("country inn") ||
-    addr.includes("tukwila") ||
-    addr.includes("ymca")
-  );
+  // Legacy / kind="car" trips: check both pickup_location and delivery_address.
+  return matchesSeatac(trip.pickup_location ?? "") || matchesSeatac(trip.delivery_address ?? "");
 }
 
 /**
@@ -418,20 +425,28 @@ export function sendAirportPickupOptionsLater(tripId: string): void {
   const run = async () => {
     const admin = createAdminClient();
 
-    // Atomically claim the row. If another path already ran this, 0 rows come back.
+    // Check eligibility FIRST before burning the claim.
+    const { data: row } = await admin
+      .from("trips")
+      .select("id, host_id, guest_id, status, payment_status, pickup_spot_kind, pickup_location, delivery_address, pickup_options_sent_at")
+      .eq("id", tripId)
+      .maybeSingle();
+
+    if (!row) return; // trip not found
+    if (row.pickup_options_sent_at) return; // already sent
+    if (!isBooked(row)) return;
+    if (!isAirportAreaPickup(row as DeliveryTrip)) return;
+
+    // Atomically claim — prevents duplicate sends in a race.
     const { data: claimed } = await admin
       .from("trips")
       .update({ pickup_options_sent_at: new Date().toISOString() })
       .eq("id", tripId)
       .is("pickup_options_sent_at", null)
-      .select("id, host_id, guest_id, status, payment_status, pickup_spot_kind, delivery_address");
+      .select("id");
 
-    if (!claimed?.length) return; // already sent or trip not found
-    const trip = claimed[0];
-
-    // Don't send if the trip isn't booked or isn't an airport-area pickup.
-    if (!isBooked(trip)) return;
-    if (!isAirportAreaPickup(trip as DeliveryTrip)) return;
+    if (!claimed?.length) return; // race: another call beat us
+    const trip = row;
 
     const conversationId = await tripConversation(trip);
     if (!conversationId) {
