@@ -7,14 +7,16 @@ type VehicleOption = { id: string; make: string; model: string; year: number };
 export function VehicleFilter({
   vehicles,
   selected,
+  view,
 }: {
   vehicles: VehicleOption[];
   selected: string | null;
+  view: string;
 }) {
   const router = useRouter();
 
   function onChange(vehicleId: string) {
-    const params = new URLSearchParams({ show: "booked" });
+    const params = new URLSearchParams({ show: view });
     if (vehicleId) params.set("vehicle", vehicleId);
     router.push(`/host/trips?${params.toString()}`);
   }

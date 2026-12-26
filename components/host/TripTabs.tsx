@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type TripView = "requests" | "booked";
+export type TripView = "requests" | "booked" | "history";
 
 /** Requests / Booked / History, as links so each view has its own URL. */
 export function TripTabs({
   current,
   counts,
 }: {
-  current: TripView | "history";
+  current: TripView;
   counts: { requests: number; booked: number };
 }) {
-  const tabs: { key: TripView | "history"; label: string; href: string }[] = [
+  const tabs: { key: TripView; label: string; href: string }[] = [
     {
       key: "requests",
       label: counts.requests ? `Requests · ${counts.requests}` : "Requests",
@@ -22,7 +22,7 @@ export function TripTabs({
       label: counts.booked ? `Booked · ${counts.booked}` : "Booked",
       href: "/host/trips?show=booked",
     },
-    { key: "history", label: "History", href: "/host/trips/history" },
+    { key: "history", label: "History", href: "/host/trips?show=history" },
   ];
 
   return (
