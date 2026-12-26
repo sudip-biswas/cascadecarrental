@@ -29,10 +29,18 @@ const VIEWS: TripView[] = ["requests", "booked"];
 type TripEvent = { kind: "start" | "end"; at: string; trip: HostTrip };
 
 function buildEvents(trips: HostTrip[]): TripEvent[] {
+  const todayKey = toDateKey(new Date());
   const events: TripEvent[] = [];
   for (const trip of trips) {
-    events.push({ kind: "start", at: trip.starts_at, trip });
-    events.push({ kind: "end", at: trip.ends_at, trip });
+    // Hide past start events — the trip is already under way, not actionable.
+    if (toDateKey(trip.starts_at) >= todayKey) {
+      events.push({ kind: "start", at: trip.starts_at, trip });
+    }
+    // Always show end events for active trips (overdue returns stay at the top),
+    // plus any future end event.
+    if (trip.status === "active" || toDateKey(trip.ends_at) >= todayKey) {
+      events.push({ kind: "end", at: trip.ends_at, trip });
+    }
   }
   return events.sort((a, b) => a.at.localeCompare(b.at));
 }
