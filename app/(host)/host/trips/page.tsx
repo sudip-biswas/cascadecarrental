@@ -1,16 +1,14 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CarFront } from "lucide-react";
 import { createClient, getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { settleTripStatuses } from "@/lib/trips";
-import { hostEarningsCents, tripDays } from "@/lib/pricing";
-import { tripStatus } from "@/lib/trip-status";
-import { cn, formatCurrency, formatDay, formatTime12, relativeDays, toDateKey } from "@/lib/utils";
+import { cn, formatTime12, relativeDays, toDateKey, TIME_ZONE } from "@/lib/utils";
 import { PageTitle } from "@/components/kit";
 import { RequestFull } from "@/components/host/RequestCard";
 import { TripTabs, type TripView } from "@/components/host/TripTabs";
-import { firstName } from "@/components/host/bits";
+import { CarPhoto, coverUrl, firstName } from "@/components/host/bits";
+import { VehicleFilter } from "@/components/host/VehicleFilter";
 import {
   answerBy,
   isRequest,
@@ -22,7 +20,125 @@ import {
 export const instant = false;
 export const metadata = { title: "Trips" };
 
-const VIEWS: TripView[] = ["requests", "upcoming", "active"];
+const VIEWS: TripView[] = ["requests", "booked"];
+
+// ---------------------------------------------------------------------------
+// Event stream
+// ---------------------------------------------------------------------------
+
+type TripEvent = { kind: "start" | "end"; at: string; trip: HostTrip };
+
+function buildEvents(trips: HostTrip[]): TripEvent[] {
+  const events: TripEvent[] = [];
+  for (const trip of trips) {
+    events.push({ kind: "start", at: trip.starts_at, trip });
+    events.push({ kind: "end", at: trip.ends_at, trip });
+  }
+  return events.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function groupByDay(events: TripEvent[]): Array<{ dateKey: string; events: TripEvent[] }> {
+  const result: Array<{ dateKey: string; events: TripEvent[] }> = [];
+  const index = new Map<string, number>();
+  for (const ev of events) {
+    const dk = toDateKey(ev.at);
+    if (!index.has(dk)) {
+      index.set(dk, result.length);
+      result.push({ dateKey: dk, events: [] });
+    }
+    result[index.get(dk)!].events.push(ev);
+  }
+  return result;
+}
+
+/** "Today · Sunday, December 27, 2026" or "Sunday, December 27, 2026" */
+function fullDayHeader(dateKey: string): string {
+  const rel = relativeDays(dateKey);
+  const full = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  }).format(new Date(`${dateKey}T12:00:00`));
+  if (rel === "Today") return `Today · ${full}`;
+  if (rel === "Tomorrow") return `Tomorrow · ${full}`;
+  return full;
+}
+
+// ---------------------------------------------------------------------------
+// Components
+// ---------------------------------------------------------------------------
+
+function EventCard({ event, plates }: { event: TripEvent; plates: Map<string, string> }) {
+  const { kind, at, trip } = event;
+  const v = trip.vehicle;
+  const plate = trip.vehicle_id ? plates.get(trip.vehicle_id) : undefined;
+  const carName = v ? [v.make, v.model, v.trim, v.year].filter(Boolean).join(" ") : "Car";
+  const photo = coverUrl(v?.vehicle_images);
+  const reservationCode = `#${trip.id.slice(0, 8).toUpperCase()}`;
+  const isStart = kind === "start";
+
+  return (
+    <Link
+      href={`/host/trips/${trip.id}`}
+      className="flex items-start gap-3 rounded-[18px] bg-board p-3.5 hover:bg-line"
+    >
+      <div className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "mb-1.5 inline-block rounded-full px-2.5 py-0.5 text-[13px] font-semibold",
+            isStart ? "bg-mint text-mint-ink" : "bg-peach text-peach-ink"
+          )}
+        >
+          {isStart ? `Starting at ${formatTime12(at)}` : `Ending at ${formatTime12(at)}`}
+        </span>
+        <p className="text-base font-extrabold leading-snug">{carName}</p>
+        <p className="mt-0.5 truncate text-[13px] text-slate">{trip.pickup_location}</p>
+        <p className="mt-0.5 text-[13px] text-slate">
+          {firstName(trip.guest?.full_name)} · {reservationCode}
+        </p>
+        {isStart && trip.guest && !trip.guest.driving_license_verified && (
+          <p className="mt-1 text-[12px] font-semibold text-peach-ink">Licence not checked</p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col items-center gap-1">
+        <CarPhoto src={photo} alt={carName} sizes="80px" className="h-14 w-20 rounded-[12px]" />
+        {plate && <p className="text-[12px] text-slate">{plate}</p>}
+      </div>
+    </Link>
+  );
+}
+
+function BookedStream({
+  groups,
+  plates,
+}: {
+  groups: Array<{ dateKey: string; events: TripEvent[] }>;
+  plates: Map<string, string>;
+}) {
+  if (groups.length === 0) {
+    return (
+      <p className="rounded-[18px] bg-board p-3.5 text-[15px] text-slate">No booked trips yet.</p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-5">
+      {groups.map((group) => (
+        <div key={group.dateKey} className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-slate">{fullDayHeader(group.dateKey)}</span>
+          {group.events.map((ev) => (
+            <EventCard key={`${ev.kind}-${ev.trip.id}`} event={ev} plates={plates} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
 
 export default async function HostTripsPage({ searchParams }: PageProps<"/host/trips">) {
   const supabase = await createClient();
@@ -30,11 +146,13 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
   if (!user) redirect("/login?redirectTo=/host/trips");
 
   await settleTripStatuses(user.id);
-  const [trips, findConversation, { show }] = await Promise.all([
+  const [trips, findConversation, params] = await Promise.all([
     loadHostTrips(supabase, user.id, ["pending", "approved", "active"]),
     loadConversationFinder(supabase, user.id),
     searchParams,
   ]);
+
+  const { show, vehicle: vehicleParam } = params;
 
   // Fetch plates server-side with the admin client (license_plate is grant-restricted).
   // On failure, degrade gracefully — never empty the list over a missing plate.
@@ -54,18 +172,39 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
     }
   }
 
-  const requests = trips.filter(isRequest).sort((a, b) => answerBy(a).getTime() - answerBy(b).getTime());
-  const upcoming = trips.filter((t) => t.status === "approved" && t.payment_status === "captured");
-  const active = trips.filter((t) => t.status === "active");
-  const counts = { requests: requests.length, upcoming: upcoming.length, active: active.length };
+  const requests = trips
+    .filter(isRequest)
+    .sort((a, b) => answerBy(a).getTime() - answerBy(b).getTime());
 
-  const view: TripView = VIEWS.includes(show as TripView)
-    ? (show as TripView)
+  const booked = trips.filter(
+    (t) => (t.status === "approved" && t.payment_status === "captured") || t.status === "active"
+  );
+
+  const counts = { requests: requests.length, booked: booked.length };
+
+  // Legacy ?show=upcoming / ?show=active gracefully map to "booked".
+  const resolvedShow = show === "upcoming" || show === "active" ? "booked" : show;
+  const view: TripView = VIEWS.includes(resolvedShow as TripView)
+    ? (resolvedShow as TripView)
     : requests.length
       ? "requests"
-      : active.length
-        ? "active"
-        : "upcoming";
+      : "booked";
+
+  // Vehicle filter — unique vehicles in the booked stream.
+  const vehicleOptions = [
+    ...new Map(
+      booked
+        .filter((t) => t.vehicle)
+        .map((t) => [
+          t.vehicle!.id,
+          { id: t.vehicle!.id, make: t.vehicle!.make, model: t.vehicle!.model, year: t.vehicle!.year },
+        ])
+    ).values(),
+  ];
+  const selectedVehicle = typeof vehicleParam === "string" ? vehicleParam : null;
+  const filteredBooked = selectedVehicle
+    ? booked.filter((t) => t.vehicle_id === selectedVehicle)
+    : booked;
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,123 +217,27 @@ export default async function HostTripsPage({ searchParams }: PageProps<"/host/t
               No requests waiting. When a guest asks to book, you&apos;ll answer here.
             </p>
           ) : (
-            requests.map((trip) => <RequestFull key={trip.id} trip={trip} conversation={findConversation(trip)} />)
+            requests.map((trip) => (
+              <RequestFull key={trip.id} trip={trip} conversation={findConversation(trip)} />
+            ))
           )}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4">
-            <UpcomingList trips={upcoming.slice(0, 3)} more={upcoming.length - 3} plates={plates} />
-            <OnTheRoad trips={active} plates={plates} />
-          </div>
+          {booked.length > 0 && (
+            <section className="flex flex-col gap-3 rounded-[30px] bg-white p-5 sm:p-6">
+              <h2 className="text-[26px]">Booked</h2>
+              <BookedStream groups={groupByDay(buildEvents(booked))} plates={plates} />
+            </section>
+          )}
         </>
       )}
-      {view === "upcoming" && <UpcomingList trips={upcoming} plates={plates} />}
-      {view === "active" && <OnTheRoad trips={active} plates={plates} />}
+
+      {view === "booked" && (
+        <section className="flex flex-col gap-4 rounded-[30px] bg-white p-5 sm:p-6">
+          {vehicleOptions.length > 1 && (
+            <VehicleFilter vehicles={vehicleOptions} selected={selectedVehicle} />
+          )}
+          <BookedStream groups={groupByDay(buildEvents(filteredBooked))} plates={plates} />
+        </section>
+      )}
     </div>
-  );
-}
-
-/** "Today" / "Tomorrow" / "Tue Dec 28" */
-function dayHeader(iso: string): string {
-  const rel = relativeDays(iso);
-  if (rel === "Today" || rel === "Tomorrow") return rel;
-  return formatDay(iso);
-}
-
-/** Groups items by calendar day of a key date, preserving order. */
-function groupByDay<T>(items: T[], key: (t: T) => string): Array<{ header: string; trips: T[] }> {
-  const result: Array<{ header: string; trips: T[] }> = [];
-  const index = new Map<string, number>();
-  for (const item of items) {
-    const dk = toDateKey(key(item));
-    if (!index.has(dk)) {
-      index.set(dk, result.length);
-      result.push({ header: dayHeader(key(item)), trips: [] });
-    }
-    result[index.get(dk)!].trips.push(item);
-  }
-  return result;
-}
-
-function TripLine({ trip, detail, plates }: { trip: HostTrip; detail: string; plates: Map<string, string> }) {
-  const status = tripStatus(trip, "host");
-  const v = trip.vehicle;
-  const plate = trip.vehicle_id ? plates.get(trip.vehicle_id) : undefined;
-  const carLabel = v
-    ? `${v.year} ${v.model}${plate ? ` · ${plate}` : ""}`
-    : "Car";
-  return (
-    <Link href={`/host/trips/${trip.id}`} className="flex items-center gap-3 rounded-[18px] bg-board p-3.5 hover:bg-line">
-      <span aria-hidden className={cn("w-2 self-stretch rounded-[4px]", trip.status === "active" ? "bg-cobalt" : "bg-ink")} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold">
-          {firstName(trip.guest?.full_name)} · {carLabel}
-        </span>
-        <span className="text-sm text-slate">
-          {detail} · {status.label.toLowerCase()}
-        </span>
-      </span>
-      <span className="figures shrink-0 text-right">
-        <span className="block text-base font-extrabold">{formatCurrency(hostEarningsCents(trip.subtotal_cents))}</span>
-        <span className="text-[13px] text-slate">to you</span>
-      </span>
-    </Link>
-  );
-}
-
-function UpcomingList({ trips, more = 0, plates }: { trips: HostTrip[]; more?: number; plates: Map<string, string> }) {
-  const groups = groupByDay(trips, (t) => t.starts_at);
-  return (
-    <section className="flex flex-col gap-3 rounded-[30px] bg-white p-5 sm:p-6">
-      <h2 className="text-[26px]">Upcoming</h2>
-      {trips.length === 0 ? (
-        <p className="rounded-[18px] bg-board p-3.5 text-[15px] text-slate">No confirmed trips coming up.</p>
-      ) : (
-        groups.map((group) => (
-          <div key={group.header} className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-slate">{group.header}</span>
-            {group.trips.map((t) => (
-              <TripLine key={t.id} trip={t} detail={`Pick-up · ${formatTime12(t.starts_at)}`} plates={plates} />
-            ))}
-          </div>
-        ))
-      )}
-      {more > 0 && (
-        <Link href="/host/trips?show=upcoming" className="text-[15px] font-bold hover:text-cobalt">
-          {more} more
-        </Link>
-      )}
-    </section>
-  );
-}
-
-function OnTheRoad({ trips, plates }: { trips: HostTrip[]; plates: Map<string, string> }) {
-  if (trips.length === 0) {
-    return (
-      <section className="flex flex-col justify-center gap-3 rounded-[30px] bg-mint p-5 text-ink sm:p-6">
-        <CarFront className="size-9" strokeWidth={1.75} />
-        <h2 className="text-[26px]">Nobody&apos;s on the road</h2>
-        <p className="text-[15px] text-mint-ink">
-          When a trip starts it shows here with the return time and miles allowed.
-        </p>
-      </section>
-    );
-  }
-  const groups = groupByDay(trips, (t) => t.ends_at);
-  return (
-    <section className="flex flex-col gap-3 rounded-[30px] bg-mint p-5 text-ink sm:p-6">
-      <h2 className="text-[26px]">On the road</h2>
-      {groups.map((group) => (
-        <div key={group.header} className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-ink/60">{group.header}</span>
-          {group.trips.map((t) => (
-            <TripLine
-              key={t.id}
-              trip={t}
-              detail={`Back · ${formatTime12(t.ends_at)} · ${t.distance_included_mi * tripDays(t.starts_at, t.ends_at)} mi`}
-              plates={plates}
-            />
-          ))}
-        </div>
-      ))}
-    </section>
   );
 }
