@@ -57,10 +57,10 @@ export const RENTAL_PAGES: RentalPage[] = [
     h1: "Car rental near Sea-Tac Airport",
     title: "Car rental near Sea-Tac Airport (SEA)",
     description:
-      "Rent a car parked near Seattle-Tacoma International Airport from a local host. No rental counter, full price with tax up front, pick up at 10:00.",
+      "Rent a car near Seattle-Tacoma International Airport with free delivery to SeaTac Airport and nearby hotels. No rental counter, full price with tax up front, pick-up and return any time from 8 AM to 11 PM.",
     intro: [
       "There's no rental counter and no shuttle line. We meet you at the car — at our meeting point right by Sea-Tac, or delivered to the airport parking garage, your choice. Check it over together, take the keys, and drive off. Just send us your flight details and we'll have it ready when you land.",
-      "Pick-up and return are at 10:00 on the dates you choose, so pick dates that suit your flights. The exact address shows on your trip once it's confirmed.",
+      "Pick-up and return times are yours to choose, any time between 8:00 AM and 11:00 PM, so pick times that suit your flights. The exact address shows on your trip once it's confirmed.",
     ],
     filters: { nearSea: true },
     search: { near: "sea" },
@@ -71,7 +71,7 @@ export const RENTAL_PAGES: RentalPage[] = [
       },
       {
         q: "What time do I pick up and return the car?",
-        a: "Both are at 10:00 on the dates you book, at the same place.",
+        a: "You choose both times when you book — any time between 8:00 AM and 11:00 PM, at the same place. If you don't pick a time, 10:00 AM is the starting suggestion.",
       },
       {
         q: "Is tax included in the price?",
