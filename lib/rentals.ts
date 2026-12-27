@@ -119,7 +119,7 @@ export const RENTAL_PAGES: RentalPage[] = [
       },
       {
         q: "What do I need to book?",
-        a: "A valid driver's license and a card. You must be 21 or older. A refundable $250 hold is placed at pick-up and released after return; it's waived with the Complete protection plan. No account is needed to book.",
+        a: "A valid driver's license and a card. You must be 21 or older. A refundable $250 hold is placed the day before pick-up and released after return; it's waived with the Complete protection plan. No account is needed to book.",
       },
     ],
   },
@@ -261,7 +261,7 @@ export const RENTING_FAQ: Faq[] = [
   },
   {
     q: "What does protection cover?",
-    a: "Three tiers: Basic ($9.99/day, $3,000 max out-of-pocket), Standard ($16.99/day, $500 max), Complete ($24.99/day, $0). All are damage waivers from Cascade Fleet LLC, not third-party insurance. A $250 refundable hold is placed at pick-up — waived with Complete. Roadside assistance available at $2.99/day.",
+    a: "Three tiers: Basic ($9.99/day, $3,000 max out-of-pocket), Standard ($16.99/day, $500 max), Complete ($24.99/day, $0). All are damage waivers from Cascade Fleet LLC, not third-party insurance. A $250 refundable hold is placed the day before pick-up — waived with Complete. Roadside assistance available at $2.99/day.",
   },
   {
     q: "Where exactly do I pick up at Sea-Tac?",
