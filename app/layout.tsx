@@ -72,8 +72,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;
           var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);
           })(window,document,'script','https://bzrcdn.openai.com/sdk/oaiq.min.js');
-          oaiq('init',{pixelId:'${OPENAI_PIXEL_ID}'});
-          oaiq('measure','page_viewed',{type:'contents'});
+          oaiq('init',{pixelId:'${OPENAI_PIXEL_ID}',debug:true});
         `}</Script>
         <Script src="https://t.contentsquare.net/uxa/507a3e86c185e.js" strategy="afterInteractive" />
         <script type="text/javascript" dangerouslySetInnerHTML={{ __html: `(function(c,l,a,r,i,t,y){
