@@ -5,6 +5,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { INDEXABLE, OPEN_GRAPH, SITE_NAME, SITE_URL } from "@/lib/site";
 import { GADS_ID } from "@/lib/gtag";
+import { META_PIXEL_ID, OPENAI_PIXEL_ID } from "@/lib/pixel";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -56,6 +57,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           gtag('js', new Date());
           gtag('config', '${GADS_ID}');
         `}</Script>
+        {/* Meta Pixel — base code fires PageView on every page */}
+        <Script id="meta-pixel" strategy="afterInteractive">{`
+          !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+          n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+          n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+          t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+          document,'script','https://connect.facebook.net/en_US/fbevents.js');
+          fbq('init','${META_PIXEL_ID}');fbq('track','PageView');
+        `}</Script>
+        {/* OpenAI Ads Pixel — base code fires page_viewed on every page */}
+        <Script id="openai-pixel" strategy="afterInteractive">{`
+          (function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};
+          q.q=[];w.oaiq=q;var js=d.createElement(s);js.async=true;js.src=u;
+          var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(js,f);
+          })(window,document,'script','https://bzrcdn.openai.com/sdk/oaiq.min.js');
+          oaiq('init',{pixelId:'${OPENAI_PIXEL_ID}'});
+          oaiq('measure','page_viewed',{type:'contents'});
+        `}</Script>
         <Script src="https://t.contentsquare.net/uxa/507a3e86c185e.js" strategy="afterInteractive" />
         <script type="text/javascript" dangerouslySetInnerHTML={{ __html: `(function(c,l,a,r,i,t,y){
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -72,6 +91,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             style={{ display: "none", visibility: "hidden" }}
           />
         </noscript>
+        {/* Meta Pixel noscript fallback */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <noscript><img height="1" width="1" style={{ display: "none" }} src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`} alt="" /></noscript>
         {children}
         <Toaster position="top-center" />
       </body>

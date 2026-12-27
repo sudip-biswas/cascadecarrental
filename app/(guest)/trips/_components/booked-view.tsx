@@ -92,6 +92,12 @@ export function BookedView({ trip }: { trip: TripRow }) {
                 transaction_id: txId,
               });
             }
+            if (typeof window.fbq === 'function') {
+              window.fbq('track', 'Purchase', { value: value, currency: 'USD' });
+            }
+            if (typeof window.oaiq === 'function') {
+              window.oaiq('measure', 'order_created', { type: 'contents', value: value, currency: 'USD' }, { event_id: txId });
+            }
           })();
         `}</Script>
       )}

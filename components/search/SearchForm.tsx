@@ -8,6 +8,7 @@ import { TripDatesPicker } from "./TripDatesPicker";
 import { MonthlyDatesPicker } from "./MonthlyDatesPicker";
 import { addDays, DEFAULT_TIME, todayKey, type DateKey } from "./dates";
 import type { GeocodeSuggestion } from "@/app/api/geocode/route";
+import { pixelSearch } from "@/lib/pixel";
 
 /** Allowed pickup/return times for the search form: 8 AM – 11 PM. */
 const OPEN_TIMES: string[] = [];
@@ -135,6 +136,7 @@ export function SearchForm({ where = "", initialGeo, from, until, fromTime, unti
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setOpen(false);
+    pixelSearch(place.trim() || "Seattle");
     const params = buildParams(place, geo);
     const qs = params.toString();
     router.push(qs ? `/search?${qs}` : "/search");

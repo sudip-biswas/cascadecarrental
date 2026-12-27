@@ -41,6 +41,7 @@ import { CAR_SPOT, quotePickup, type PickupChoice, type PickupOption } from "@/l
 import { PAID_WITH_LABEL, PAY_OVER_TIME, isPayOverTime, payOverTimeEnabled } from "@/lib/pay-over-time";
 import { CardOnFile, PayOverTimeNote, pendingNoteKey } from "./PayOverTime";
 import { beginCheckout, conversion } from "@/lib/gtag";
+import { pixelInitiateCheckout, pixelPurchase } from "@/lib/pixel";
 
 export interface CheckoutVehicle extends DeliverySettings, DriverRules {
   id: string;
@@ -421,6 +422,8 @@ function CheckoutLayout({
 
     // Google Ads conversion
     conversion(value, txId);
+    // Meta + OpenAI pixels
+    pixelPurchase(value, txId);
   }, [guestBooked]);
   // What's picked in the Payment Element, and the card form a lender needs beside it.
   const [method, setMethod] = useState("card");
@@ -454,6 +457,7 @@ function CheckoutLayout({
     setError(null);
     setBusy(true);
     beginCheckout(pricing.totalCents / 100);
+    pixelInitiateCheckout(pricing.totalCents / 100);
 
     const stop = (message: string) => {
       setError(message);

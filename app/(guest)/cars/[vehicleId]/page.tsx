@@ -55,6 +55,7 @@ import { daysBetween, readDates, type DateKey } from "@/components/search/dates"
 import { coverImage, firstName } from "@/components/search/vehicle";
 import type { RateType } from "@/lib/pricing";
 import { guestHostName } from "@/lib/host";
+import { PixelViewContent } from "@/components/pixel/PixelViewContent";
 
 export const instant = false;
 
@@ -554,6 +555,7 @@ export default async function CarPage({ params, searchParams }: PageProps<"/cars
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-4 pt-0 sm:px-6 sm:pt-5 lg:pb-16">
       <JsonLd data={structured} />
+      <PixelViewContent vehicleId={car.id} vehicleName={`${car.year} ${car.make} ${car.model}`} />
       <PhotoGallery images={car.vehicle_images} vehicleName={`${car.year} ${name}`} backHref={backHref} />
 
       {isOwner ? (
