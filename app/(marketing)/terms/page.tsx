@@ -36,8 +36,7 @@ export default function TermsPage() {
 
         <h2>3. Deposit Hold</h2>
         <p>
-          A <strong>$250 refundable security hold</strong> is placed on your payment card at
-          pick-up. The hold is released after the vehicle is returned in the agreed condition.
+          A <strong>$250 refundable security hold</strong> is placed on your payment card the day before pick-up. The hold is released after the vehicle is returned in the agreed condition.
           The hold is waived for guests who select the Complete protection plan.
         </p>
 
@@ -87,7 +86,7 @@ export default function TermsPage() {
 
         <h2>10. Contact</h2>
         <p>
-          Cascade Fleet LLC · 18740 International Blvd, SeaTac WA 98188
+          Cascade Fleet LLC · 18801 33rd Ave S, SeaTac, WA 98188
           <br />
           Phone: <a href="tel:+16502724085">(650) 272-4085</a>
         </p>

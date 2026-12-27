@@ -647,7 +647,7 @@ function CheckoutLayout({
               })}
             </div>
             <p className="text-sm text-slate">
-              $250 refundable hold placed at pick-up — waived with Complete. Damage waiver from Cascade Fleet LLC.
+              $250 refundable hold placed the day before pick-up — waived with Complete. Damage waiver from Cascade Fleet LLC.
             </p>
           </Section>
 

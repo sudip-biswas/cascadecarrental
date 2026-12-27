@@ -90,8 +90,8 @@ export function CarSettings({ car }: { car: Vehicle }) {
           </p>
           <p className="text-[15px] text-butter-ink">
             {car.deposit_cents
-              ? "A hold on the guest's card at pick-up, released after the car is back. Post-trip charges can come out of it."
-              : "No hold on the guest's card. Set one and it's held at pick-up, then released after the car is back."}
+              ? "A hold on the guest's card the day before pick-up, released after the car is back. Post-trip charges can come out of it."
+              : "No hold on the guest's card. Set one and it's held the day before pick-up, then released after the car is back."}
           </p>
         </section>
       </div>

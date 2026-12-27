@@ -84,7 +84,7 @@ function perkLines(perks: BookingPerks): string[] {
       ? `, under ${YOUNG_DRIVER_AGE} adds ${formatPrice(perks.youngDriverFeeCents)}/day`
       : "");
   const deposit = perks.depositCents
-    ? `${formatPrice(perks.depositCents)} refundable hold at pick-up — waived with Complete.`
+    ? `${formatPrice(perks.depositCents)} refundable hold the day before pick-up — waived with Complete.`
     : null;
   return [offers.length > 0 ? `${offers.join(". ")}.` : null, `${age}.`, deposit].filter((line) => line !== null);
 }

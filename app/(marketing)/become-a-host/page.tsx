@@ -312,7 +312,7 @@ export default async function BecomeAHostPage() {
               <div>
                 <h3 className="mb-1 font-display text-[18px] font-extrabold">Security hold</h3>
                 <p className="text-[15px] leading-[1.5] text-slate">
-                  A $250 refundable hold is placed on the guest&apos;s card at pick-up. Waived when the guest books the Complete plan. Released 48 hours after the trip ends with no open charges.
+                  A $250 refundable hold is placed on the guest&apos;s card the day before pick-up. Waived when the guest books the Complete plan. Released 48 hours after the trip ends with no open charges.
                 </p>
               </div>
             </div>

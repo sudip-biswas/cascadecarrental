@@ -78,7 +78,7 @@ export default function PrivacyPage() {
 
         <h2>7. Contact</h2>
         <p>
-          Cascade Fleet LLC · 18740 International Blvd, SeaTac WA 98188
+          Cascade Fleet LLC · 18801 33rd Ave S, SeaTac, WA 98188
           <br />
           Phone: <a href="tel:+16502724085">(650) 272-4085</a>
         </p>
