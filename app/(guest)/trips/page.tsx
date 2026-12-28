@@ -17,15 +17,20 @@ export const instant = false;
 export const metadata: Metadata = { title: "Your trips", ...NO_INDEX };
 
 const TABS = [
-  { id: "upcoming", label: "Upcoming" },
+  { id: "booked", label: "Booked" },
   { id: "past", label: "Past" },
-  { id: "cancelled", label: "Cancelled" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
+function resolveTab(param: string | string[] | undefined): TabId {
+  // Legacy: "cancelled" → past; "past" → past; "upcoming" or absent → booked.
+  if (param === "past" || param === "cancelled") return "past";
+  return "booked";
+}
+
 export default async function TripsPage({ searchParams }: PageProps<"/trips">) {
   const { tab: tabParam } = await searchParams;
-  const tab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : "upcoming";
+  const tab: TabId = resolveTab(tabParam);
 
   const supabase = await createClient();
   const user = await getUser();
@@ -40,25 +45,31 @@ export default async function TripsPage({ searchParams }: PageProps<"/trips">) {
   const trips = ((data ?? []) as unknown as TripRow[]).filter((t) => !isAbandoned(t));
   const reviewed = new Set((reviews ?? []).map((r) => r.trip_id));
 
-  const groups: Record<TabId, TripRow[]> = { upcoming: [], past: [], cancelled: [] };
+  const groups: Record<TabId, TripRow[]> = { booked: [], past: [] };
   for (const trip of trips) groups[tripGroup(trip)].push(trip);
-  // Most recent first for anything already behind us.
-  groups.past.reverse();
-  groups.cancelled.reverse();
+  // Booked: active trips first, then by starts_at ascending (next pick-up first).
+  groups.booked.sort((a, b) => {
+    const aActive = a.status === "active" ? 0 : 1;
+    const bActive = b.status === "active" ? 0 : 1;
+    if (aActive !== bActive) return aActive - bActive;
+    return a.starts_at.localeCompare(b.starts_at);
+  });
+  // Past: most recently ended first.
+  groups.past.sort((a, b) => b.ends_at.localeCompare(a.ends_at));
   const shown = groups[tab];
 
   return (
     <Container className="flex flex-col gap-[18px] pt-9 pb-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="headline text-[clamp(44px,6vw,88px)] leading-none">Your trips</h1>
-        <nav role="tablist" className="grid w-full grid-cols-3 gap-1 rounded-[16px] bg-white p-[5px] sm:flex sm:w-auto">
+        <nav role="tablist" className="grid w-full grid-cols-2 gap-1 rounded-[16px] bg-white p-[5px] sm:flex sm:w-auto">
           {TABS.map((t) => {
             const on = t.id === tab;
             const count = groups[t.id].length;
             return (
               <Link
                 key={t.id}
-                href={t.id === "upcoming" ? "/trips" : `/trips?tab=${t.id}`}
+                href={t.id === "booked" ? "/trips" : `/trips?tab=${t.id}`}
                 role="tab"
                 aria-selected={on}
                 scroll={false}
@@ -78,17 +89,15 @@ export default async function TripsPage({ searchParams }: PageProps<"/trips">) {
       {shown.length === 0 ? (
         <EmptyState
           icon={<Route />}
-          title={
-            tab === "upcoming" ? "No trips coming up." : tab === "past" ? "No past trips yet." : "Nothing cancelled."
-          }
-          body={tab === "upcoming" ? "Find a car near you and it'll show up here." : undefined}
+          title={tab === "booked" ? "No trips booked yet." : "No past trips yet."}
+          body={tab === "booked" ? "Find a car near you and it'll show up here." : undefined}
           action={
             <Button asChild>
               <Link href="/search">Find a car</Link>
             </Button>
           }
         />
-      ) : tab === "upcoming" ? (
+      ) : tab === "booked" ? (
         <>
           {shown.map((trip) => (
             <UpcomingCard key={trip.id} trip={trip} />

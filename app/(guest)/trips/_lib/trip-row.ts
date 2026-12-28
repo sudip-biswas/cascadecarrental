@@ -41,11 +41,10 @@ export function hostFirstName(trip: TripRow): string {
   return guestHostName(trip.host, "your host");
 }
 
-/** Upcoming covers anything not finished or cancelled. */
-export function tripGroup(trip: Trip): "upcoming" | "past" | "cancelled" {
-  if (trip.status === "cancelled_guest" || trip.status === "cancelled_host") return "cancelled";
-  if (trip.status === "completed") return "past";
-  return "upcoming";
+/** Booked = any live trip (pending/approved/active). Past = finished or cancelled. */
+export function tripGroup(trip: Trip): "booked" | "past" {
+  if (trip.status === "completed" || trip.status === "cancelled_guest" || trip.status === "cancelled_host") return "past";
+  return "booked";
 }
 
 /** Label for the money line, which depends on where the payment is. */
