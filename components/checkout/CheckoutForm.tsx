@@ -38,7 +38,7 @@ import { PromoField, type AppliedPromo } from "./PromoField";
 import { driverCheck, needsAge, type DriverRules } from "./rules";
 import { DEPOSIT_RELEASE_HOURS, TOLL_WINDOW_DAYS } from "@/lib/charge-windows";
 import { CAR_SPOT, quotePickup, type PickupChoice, type PickupOption } from "@/lib/locations";
-import { PAID_WITH_LABEL, PAY_OVER_TIME, isPayOverTime, payOverTimeEnabled } from "@/lib/pay-over-time";
+import { PAID_WITH_LABEL, isPayOverTime, payOverTimeFor } from "@/lib/pay-over-time";
 import { CardOnFile, PayOverTimeNote, pendingNoteKey } from "./PayOverTime";
 import { beginCheckout, conversion } from "@/lib/gtag";
 import { pixelInitiateCheckout, pixelPurchase } from "@/lib/pixel";
@@ -122,8 +122,6 @@ const appearance: Appearance = {
 
 const fonts = [{ cssSrc: "https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&display=swap" }];
 
-/** Card, plus Klarna, Affirm and Afterpay. Stripe only shows the ones that take the trip's total. */
-const PAYMENT_TYPES = ["card", ...(payOverTimeEnabled() ? PAY_OVER_TIME : [])];
 
 const PLANS: { id: ProtectionPlan | null; name: string }[] = [
   { id: null, name: "No protection" },
@@ -199,6 +197,8 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
     promo,
     peakDays: countPeakDays(from, days, dailyPrices),
   });
+  // Only offer lenders whose floor ≤ this trip's total. Card is always present.
+  const paymentTypes = ["card" as const, ...payOverTimeFor(pricing.totalCents)];
 
   const request: AddOnRequest = {
     extras: picked.map((e) => ({ id: e.id, quantity: e.quantity })),
@@ -290,6 +290,7 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
 
   return (
     <Elements
+      key={paymentTypes.join(",")}
       stripe={getStripe()}
       options={{
         mode: "payment",
@@ -299,7 +300,7 @@ export function CheckoutForm({ vehicle, from, until, fromTime, untilTime, initia
         // Cards are kept for the deposit hold and charges after the trip. Set
         // per card, since the lenders can't be kept and would be hidden otherwise.
         paymentMethodOptions: { card: { setup_future_usage: "off_session" } },
-        allowedPaymentMethodTypes: PAYMENT_TYPES,
+        allowedPaymentMethodTypes: paymentTypes,
         appearance,
         fonts,
       }}
