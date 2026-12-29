@@ -159,10 +159,10 @@ export async function POST(req: Request) {
         /user with this email/i.test(createErr.message);
       if (!alreadyRegistered) return fail("Could not create account. Try again.", 500);
       // Existing account: look up the user's ID so the booking can still go through.
-      const { data: list } = await admin.auth.admin.listUsers({ perPage: 1000 });
-      const existing = list?.users?.find((u) => u.email?.toLowerCase() === guestEmail.toLowerCase());
-      if (!existing) return fail("Could not create account. Try again.", 500);
-      userId = existing.id;
+      // Uses a DB function instead of scanning all users (avoids the 1,000-row limit).
+      const { data: foundId } = await admin.rpc("user_id_by_email", { p_email: guestEmail });
+      if (!foundId) return fail("Could not create account. Try again.", 500);
+      userId = foundId as string;
       userEmail = guestEmail;
       // Fall through — booking proceeds normally for the existing account.
     } else {
@@ -556,38 +556,51 @@ export async function POST(req: Request) {
     return fail("Couldn't start the booking. Try again.", 500);
   }
 
-  // Guest confirmation email — uses the access_token trip link (no sign-in required).
-  if (!user && userEmail && accessToken) {
-    const tripUrl = `${origin}/trips/${tripId}?booked=1&access_token=${accessToken}`;
-    await sendEmail({
-      to: userEmail,
-      subject: "Your Cascade booking is confirmed",
-      lines: [
-        "Your booking is confirmed and your payment has been processed.",
-        "Tap the button below to view and manage your trip.",
-      ],
-      action: { label: "View your booking", href: tripUrl },
-    });
-  }
+  // Only send emails once payment is in a final state. For 3-D Secure or
+  // pay-over-time redirects, the payment isn't settled yet — the Stripe webhook
+  // (payment_intent.succeeded / amount_capturable_updated) sends them instead.
+  const paymentSecured =
+    paymentIntent.status === "succeeded" || paymentIntent.status === "requires_capture";
 
-  // Host notification email.
-  const { data: hostAuthUser } = await admin.auth.admin.getUserById(vehicle.host_id);
-  const hostEmail = hostAuthUser?.user?.email;
-  if (hostEmail) {
-    const guestDisplayName = guestName?.trim() || (profile as { full_name?: string | null }).full_name || userEmail || "A guest";
-    const fmtDate = (d: string) =>
-      new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    await sendEmail({
-      to: hostEmail,
-      subject: `New trip booked — ${vehicle.year} ${vehicle.make} ${vehicle.model}`,
-      lines: [
-        `${guestDisplayName} just booked your ${vehicle.year} ${vehicle.make} ${vehicle.model}.`,
-        `Pick-up: ${fmtDate(from)} at ${fromTime}`,
-        `Return: ${fmtDate(until)} at ${untilTime}`,
-        `${days} day${days === 1 ? "" : "s"} · ${formatCurrency(pricing.totalCents)} charged`,
-      ],
-      action: { label: "View trip", href: `/host/trips/${tripId}` },
-    });
+  if (paymentSecured) {
+    const now = new Date().toISOString();
+
+    // Guest confirmation email — uses the access_token trip link (no sign-in required).
+    if (!user && userEmail && accessToken) {
+      const tripUrl = `${origin}/trips/${tripId}?booked=1&access_token=${accessToken}`;
+      await sendEmail({
+        to: userEmail,
+        subject: "Your Cascade booking is confirmed",
+        lines: [
+          "Your booking is confirmed and your payment has been processed.",
+          "Tap the button below to view and manage your trip.",
+        ],
+        action: { label: "View your booking", href: tripUrl },
+      });
+    }
+
+    // Host notification email.
+    const { data: hostAuthUser } = await admin.auth.admin.getUserById(vehicle.host_id);
+    const hostEmail = hostAuthUser?.user?.email;
+    if (hostEmail) {
+      const guestDisplayName = guestName?.trim() || (profile as { full_name?: string | null }).full_name || userEmail || "A guest";
+      const fmtDate = (d: string) =>
+        new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      await sendEmail({
+        to: hostEmail,
+        subject: `New trip booked — ${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+        lines: [
+          `${guestDisplayName} just booked your ${vehicle.year} ${vehicle.make} ${vehicle.model}.`,
+          `Pick-up: ${fmtDate(from)} at ${fromTime}`,
+          `Return: ${fmtDate(until)} at ${untilTime}`,
+          `${days} day${days === 1 ? "" : "s"} · ${formatCurrency(pricing.totalCents)} charged`,
+        ],
+        action: { label: "View trip", href: `/host/trips/${tripId}` },
+      });
+    }
+
+    // Stamp the dedup column so the webhook doesn't send a second round.
+    await admin.from("trips").update({ confirmation_email_sent_at: now }).eq("id", tripId);
   }
 
   // Klarna, Affirm and Afterpay send the guest to their page, which comes back to the trip.

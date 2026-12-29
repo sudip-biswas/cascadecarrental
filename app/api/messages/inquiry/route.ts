@@ -56,10 +56,9 @@ export async function POST(req: Request) {
     if (createErr) {
       const alreadyExists = createErr.status === 422 || /already (registered|exists)/i.test(createErr.message);
       if (!alreadyExists) return fail("Could not send message. Try again.", 500);
-      const { data: list } = await admin.auth.admin.listUsers({ perPage: 1000 });
-      const existing = list?.users?.find((u) => u.email?.toLowerCase() === email.toLowerCase());
-      if (!existing) return fail("Could not send message. Try again.", 500);
-      guestId = existing.id;
+      const { data: foundId } = await admin.rpc("user_id_by_email", { p_email: email });
+      if (!foundId) return fail("Could not send message. Try again.", 500);
+      guestId = foundId as string;
     } else {
       guestId = created.user.id;
       // Seed profile.

@@ -562,6 +562,7 @@ export type Database = {
           booked_without_dob: boolean;
           pickup_defaulted: boolean;
           pickup_options_sent_at: string | null;
+          confirmation_email_sent_at: string | null;
         };
         Insert: {
           id?: string;
@@ -623,6 +624,7 @@ export type Database = {
           booked_without_dob?: boolean;
           pickup_defaulted?: boolean;
           pickup_options_sent_at?: string | null;
+          confirmation_email_sent_at?: string | null;
         };
         Update: {
           id?: string;
@@ -683,6 +685,7 @@ export type Database = {
           booked_without_dob?: boolean;
           pickup_defaulted?: boolean;
           pickup_options_sent_at?: string | null;
+          confirmation_email_sent_at?: string | null;
         };
         Relationships: [
           {
@@ -1867,6 +1870,10 @@ export type Database = {
       upsert_auto_prices: {
         Args: { rows: { vehicle_id: string; date: string; price_cents: number }[] };
         Returns: number;
+      };
+      user_id_by_email: {
+        Args: { p_email: string };
+        Returns: string | null;
       };
     };
     Enums: Record<string, never>;
