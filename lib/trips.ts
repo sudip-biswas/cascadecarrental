@@ -511,8 +511,8 @@ async function sendAbandonedCheckoutFollowups(
   scope: string | null
 ): Promise<number> {
   const nowMs = Date.now();
-  const windowStart = new Date(nowMs - 4 * HOUR).toISOString(); // at most 4 h ago
-  const windowEnd = new Date(nowMs - 1 * HOUR).toISOString();   // at least 1 h ago
+  const windowStart = new Date(nowMs - 48 * HOUR).toISOString(); // at most 48 h ago
+  const windowEnd = new Date(nowMs - 1 * HOUR).toISOString();    // at least 1 h ago
 
   const baseQuery = admin
     .from("trips")
