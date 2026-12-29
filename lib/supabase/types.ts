@@ -563,6 +563,7 @@ export type Database = {
           pickup_defaulted: boolean;
           pickup_options_sent_at: string | null;
           confirmation_email_sent_at: string | null;
+          followup_sent_at: string | null;
         };
         Insert: {
           id?: string;
@@ -625,6 +626,7 @@ export type Database = {
           pickup_defaulted?: boolean;
           pickup_options_sent_at?: string | null;
           confirmation_email_sent_at?: string | null;
+          followup_sent_at?: string | null;
         };
         Update: {
           id?: string;
@@ -686,6 +688,7 @@ export type Database = {
           pickup_defaulted?: boolean;
           pickup_options_sent_at?: string | null;
           confirmation_email_sent_at?: string | null;
+          followup_sent_at?: string | null;
         };
         Relationships: [
           {

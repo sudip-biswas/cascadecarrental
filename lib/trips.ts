@@ -14,6 +14,9 @@ import { askForLicenceReviewLater } from "@/lib/guest-checks";
 import { allRows } from "@/lib/supabase/all-rows";
 import { pluralize } from "@/lib/utils";
 import { HOST_REVIEW_DAYS, hostReviewDaysLeft, hostReviewReminder } from "@/components/trip-panels/review/window";
+import { sendEmail } from "@/lib/email";
+
+const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL ?? "https://cascadecarrental.com";
 
 type TripUpdate = Database["public"]["Tables"]["trips"]["Update"];
 
@@ -338,6 +341,8 @@ export interface SettleResult {
   depositsSoon?: number;
   /** Failed deposit holds retried (up to 3 total attempts). */
   depositsRetried?: number;
+  /** Abandoned-checkout follow-up emails sent this pass. */
+  followups?: number;
 }
 
 const PAYOUT_SELECT = "id, host_id, subtotal_cents, stripe_charge_id";
@@ -487,7 +492,100 @@ async function settle(scope: string | null): Promise<SettleResult> {
     result.expired++;
   }
 
+  result.followups = await sendAbandonedCheckoutFollowups(admin, scope);
+
   return result;
+}
+
+/**
+ * Sends a one-time re-engagement email to guests who abandoned a checkout
+ * between 1 and 4 hours ago. Called from settle() so it piggybacks on both
+ * the daily cron (scope = null, all trips) and page-load sweeps (scoped to
+ * one user's trips). Stamps followup_sent_at before firing the email so
+ * concurrent runs never double-send.
+ *
+ * Returns the number of emails dispatched this pass.
+ */
+async function sendAbandonedCheckoutFollowups(
+  admin: ReturnType<typeof createAdminClient>,
+  scope: string | null
+): Promise<number> {
+  const nowMs = Date.now();
+  const windowStart = new Date(nowMs - 4 * HOUR).toISOString(); // at most 4 h ago
+  const windowEnd = new Date(nowMs - 1 * HOUR).toISOString();   // at least 1 h ago
+
+  const baseQuery = admin
+    .from("trips")
+    .select("id, guest_id, vehicle_id, starts_at, ends_at, cancelled_at")
+    .eq("status", "cancelled_guest")
+    .eq("cancellation_reason", CANCEL_REASON.checkoutNotFinished)
+    .is("followup_sent_at", null)
+    .gte("cancelled_at", windowStart)
+    .lte("cancelled_at", windowEnd);
+
+  const { data: abandoned } = await (scope ? baseQuery.or(scope) : baseQuery);
+  if (!abandoned?.length) return 0;
+
+  const fmtDate = (d: string) =>
+    new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+  let sent = 0;
+  for (const trip of abandoned) {
+    // Eligibility 1: vehicle must still be listed.
+    const { data: vehicle } = await admin
+      .from("vehicles")
+      .select("id, year, make, model, status")
+      .eq("id", trip.vehicle_id)
+      .maybeSingle();
+    if (vehicle?.status !== "listed") continue;
+
+    // Eligibility 2: guest must have an email address.
+    const { data: authUser } = await admin.auth.admin.getUserById(trip.guest_id);
+    const email = authUser?.user?.email;
+    if (!email) continue;
+
+    // Eligibility 3: guest must not have completed a booking since abandoning.
+    const { data: subsequent } = await admin
+      .from("trips")
+      .select("id")
+      .eq("guest_id", trip.guest_id)
+      .in("status", ["approved", "active", "completed"])
+      .eq("payment_status", "captured")
+      .gt("created_at", trip.cancelled_at!)
+      .limit(1);
+    if (subsequent?.length) continue;
+
+    // Claim the row before sending — prevents double-send on concurrent runs.
+    const { data: claimed } = await admin
+      .from("trips")
+      .update({ followup_sent_at: new Date().toISOString() })
+      .eq("id", trip.id)
+      .is("followup_sent_at", null)
+      .select("id");
+    if (!claimed?.length) continue; // another concurrent run already claimed it
+
+    // Build the car-page URL with the original dates prefilled.
+    const from = trip.starts_at.slice(0, 10);
+    const until = trip.ends_at.slice(0, 10);
+    const fromTime = trip.starts_at.slice(11, 16);
+    const untilTime = trip.ends_at.slice(11, 16);
+    const href = `${SITE_ORIGIN}/cars/${vehicle.id}?from=${from}&until=${until}&fromTime=${fromTime}&untilTime=${untilTime}`;
+
+    await sendEmail({
+      to: email,
+      subject: `Your ${vehicle.year} ${vehicle.make} ${vehicle.model} is still available`,
+      lines: [
+        `You started booking the ${vehicle.year} ${vehicle.make} ${vehicle.model} but didn't finish.`,
+        `Pick-up: ${fmtDate(trip.starts_at)}`,
+        `Return: ${fmtDate(trip.ends_at)}`,
+        "The car is still available — tap the button below to complete your booking.",
+      ],
+      action: { label: "Continue your booking", href },
+    }).catch(() => null);
+
+    sent++;
+  }
+  return sent;
 }
 
 /** Settles one person's trips, as a guest or a host. Pages call this on load. */
