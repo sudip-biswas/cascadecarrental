@@ -1,11 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient, getUser } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NO_INDEX } from "@/lib/site";
 import { Container } from "@/components/kit";
 import { MessageThread } from "@/components/messaging/MessageThread";
 import { ThreadHeader } from "@/components/messaging/ThreadHeader";
 import { toThreadTrip, type ConversationRow, type Person } from "@/components/messaging/inbox";
 import { GUEST_REPLIES, HOST_REPLIES } from "@/components/messaging/replies";
+import { GuestInquiryForm } from "./GuestInquiryForm";
 
 export const instant = false;
 export const metadata = { title: "New message", ...NO_INDEX };
@@ -27,23 +29,69 @@ const TRIP_SELECT = `
 /**
  * Starts a conversation: `?trip=<id>` about a booking, or `?host=<id>` to ask
  * a host something before booking. Goes straight to the thread if one exists.
+ *
+ * Signed-out users see a simple inquiry form; no account needed to send a message.
  */
 export default async function NewMessagePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { trip: tripParam, host: hostParam } = await searchParams;
+  const { trip: tripParam, host: hostParam, access_token: tokenParam } = await searchParams;
   const tripId = typeof tripParam === "string" ? tripParam : undefined;
   const hostId = typeof hostParam === "string" ? hostParam : undefined;
+  const accessToken = typeof tokenParam === "string" ? tokenParam : undefined;
 
-  const supabase = await createClient();
   const user = await getUser();
+
+  // ── Signed-out path ──────────────────────────────────────────────────────
   if (!user) {
+    if (tripId && accessToken) {
+      // Post-booking trip message via access_token.
+      const admin = createAdminClient();
+      const { data: trip } = await admin
+        .from("trips")
+        .select("guest_id, host_id, host:profiles!host_id(full_name)")
+        .eq("id", tripId)
+        .eq("access_token", accessToken)
+        .maybeSingle();
+      if (!trip) notFound();
+      const hostName = (trip.host as { full_name: string } | null)?.full_name || "the host";
+      return (
+        <GuestInquiryForm
+          type="trip"
+          tripId={tripId}
+          accessToken={accessToken}
+          hostName={hostName}
+        />
+      );
+    }
+
+    if (hostId) {
+      // Pre-booking inquiry: show name + email + message form.
+      const admin = createAdminClient();
+      const { data: host } = await admin
+        .from("profiles")
+        .select("id, full_name, is_host")
+        .eq("id", hostId)
+        .maybeSingle();
+      if (!host?.is_host) notFound();
+      return (
+        <GuestInquiryForm
+          type="host"
+          hostId={hostId}
+          hostName={host.full_name || "the host"}
+        />
+      );
+    }
+
+    // No actionable context — redirect to login.
     const here = tripId ? `/messages/new?trip=${tripId}` : `/messages/new?host=${hostId ?? ""}`;
     redirect(`/login?redirectTo=${encodeURIComponent(here)}`);
   }
 
+  // ── Signed-in path ───────────────────────────────────────────────────────
+  const supabase = await createClient();
   const { data: profile } = await supabase.from("profiles").select("phone").eq("id", user.id).maybeSingle();
   const needsPhone = !profile?.phone;
 

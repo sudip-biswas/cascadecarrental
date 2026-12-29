@@ -110,6 +110,7 @@ export function TripView({
   reviewed,
   userId,
   report = false,
+  accessToken,
 }: {
   trip: TripRow;
   reviewed: boolean;
@@ -117,6 +118,7 @@ export function TripView({
   /** Came from the incident card to report damage. */
   report?: boolean;
   /** Just back from Stripe's licence check. */
+  accessToken?: string;
 }) {
   const now = new Date();
   const host = hostFirstName(trip);
@@ -177,7 +179,7 @@ export function TripView({
                   </Button>
                 )}
                 <Button asChild variant="secondary">
-                  <Link href={`/messages/new?trip=${trip.id}`}>Message {host}</Link>
+                  <Link href={accessToken ? `/messages/new?trip=${trip.id}&access_token=${accessToken}` : `/messages/new?trip=${trip.id}`}>Message {host}</Link>
                 </Button>
               </span>
             </Tile>

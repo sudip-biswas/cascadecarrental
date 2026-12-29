@@ -34,8 +34,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
       .maybeSingle();
     const anonTrip = anonData as unknown as TripRow | null;
     if (!anonTrip) notFound();
-    if (booked === "1") return <BookedView trip={anonTrip} />;
-    return <TripView trip={anonTrip} reviewed={false} userId={anonTrip.guest_id} report={false} />;
+    if (booked === "1") return <BookedView trip={anonTrip} accessToken={access_token as string} />;
+    return <TripView trip={anonTrip} reviewed={false} userId={anonTrip.guest_id} report={false} accessToken={access_token as string} />;
   }
 
   await settleTripStatuses(user.id);

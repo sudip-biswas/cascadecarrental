@@ -35,6 +35,7 @@ export function RegisterForm({ redirectTo = "/" }: { redirectTo?: string }) {
   const router = useRouter();
   const next = safeRedirect(redirectTo);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [magicLinkSent, setMagicLinkSent] = useState<string | null>(null);
 
   const {
     register,
@@ -56,11 +57,20 @@ export function RegisterForm({ redirectTo = "/" }: { redirectTo?: string }) {
       },
     });
     if (error) {
-      setServerError(
-        /already registered/i.test(error.message)
-          ? "There's already an account with that email. Sign in instead."
-          : error.message
-      );
+      if (/already registered/i.test(error.message)) {
+        // Offer a one-click sign-in rather than a dead-end "sign in instead" message.
+        const { error: otpError } = await createClient().auth.signInWithOtp({
+          email: data.email,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+          },
+        });
+        if (!otpError) {
+          setMagicLinkSent(data.email);
+          return;
+        }
+      }
+      setServerError(error.message);
       return;
     }
     // With email confirmation off, Supabase signs the person straight in.
@@ -70,6 +80,14 @@ export function RegisterForm({ redirectTo = "/" }: { redirectTo?: string }) {
       return;
     }
     router.push(`/login?message=check_email${next === "/" ? "" : `&redirectTo=${encodeURIComponent(next)}`}`);
+  }
+
+  if (magicLinkSent) {
+    return (
+      <p className="rounded-[14px] bg-sky p-4 text-[15px] leading-snug text-sky-ink">
+        We&apos;ve sent a sign-in link to <strong>{magicLinkSent}</strong>. Check your inbox.
+      </p>
+    );
   }
 
   return (

@@ -465,8 +465,9 @@ export async function POST(req: Request) {
     return fail("Your card was declined. Please try another payment method.", 402);
   }
 
-  // Access token for anonymous bookings (no session, no email).
-  const accessToken = isAnonymous ? crypto.randomUUID() : undefined;
+  // Access token for all guest checkouts (no session). The confirmation email and
+  // checkout form carry this token so the guest can reach their trip without login.
+  const accessToken = !user ? crypto.randomUUID() : undefined;
 
   const { data: trip, error } = await admin
     .from("trips")
@@ -555,31 +556,17 @@ export async function POST(req: Request) {
     return fail("Couldn't start the booking. Try again.", 500);
   }
 
-  // Guest confirmation email — server-side token-hash magic link (works in any browser/device).
-  if (!user && userEmail) {
-    let confirmUrl: string | null = null;
-    try {
-      const { data: linkData } = await admin.auth.admin.generateLink({
-        type: "magiclink",
-        email: userEmail,
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const tokenHash = (linkData as any)?.properties?.hashed_token as string | undefined;
-      if (tokenHash) {
-        const nextEncoded = encodeURIComponent(`/trips/${tripId}?booked=1`);
-        confirmUrl = `${origin}/confirm?token_hash=${encodeURIComponent(tokenHash)}&next=${nextEncoded}&email=${encodeURIComponent(userEmail)}`;
-      }
-    } catch {
-      // Link generation failed; email is sent without a CTA button.
-    }
+  // Guest confirmation email — uses the access_token trip link (no sign-in required).
+  if (!user && userEmail && accessToken) {
+    const tripUrl = `${origin}/trips/${tripId}?booked=1&access_token=${accessToken}`;
     await sendEmail({
       to: userEmail,
       subject: "Your Cascade booking is confirmed",
       lines: [
         "Your booking is confirmed and your payment has been processed.",
-        confirmUrl ? "Tap the button below to view and manage your trip." : "Sign in at cascadecarrental.com to view and manage your trip.",
+        "Tap the button below to view and manage your trip.",
       ],
-      ...(confirmUrl ? { action: { label: "View your booking", href: confirmUrl } } : {}),
+      action: { label: "View your booking", href: tripUrl },
     });
   }
 

@@ -11,6 +11,7 @@ import { CarSummary, calendarUrl } from "./parts";
 import { AutoRefresh } from "./auto-refresh";
 import { PendingNote } from "@/components/checkout/PayOverTime";
 import { PAID_WITH_LABEL, isPayOverTime } from "@/lib/pay-over-time";
+import { SetPasswordForm } from "@/components/trips/SetPasswordForm";
 
 interface Stage {
   when: string;
@@ -21,7 +22,7 @@ interface Stage {
 }
 
 /** Shown right after checkout: request sent, or booked. */
-export function BookedView({ trip }: { trip: TripRow }) {
+export function BookedView({ trip, accessToken }: { trip: TripRow; accessToken?: string }) {
   const host = hostFirstName(trip);
   const total = formatCurrency(trip.total_cents);
   const confirming = trip.status === "pending" && trip.payment_status === "pending";
@@ -112,13 +113,13 @@ export function BookedView({ trip }: { trip: TripRow }) {
           </div>
           <div className="flex flex-[1_1_320px] flex-wrap gap-2.5">
             <Button asChild size="lg">
-              <Link href={`/messages/new?trip=${trip.id}`}>
+              <Link href={accessToken ? `/messages/new?trip=${trip.id}&access_token=${accessToken}` : `/messages/new?trip=${trip.id}`}>
                 <MessageSquare />
                 Message {host}
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link href={`/trips/${trip.id}`}>See the trip</Link>
+              <Link href={accessToken ? `/trips/${trip.id}?access_token=${accessToken}` : `/trips/${trip.id}`}>See the trip</Link>
             </Button>
           </div>
         </Container>
@@ -161,14 +162,24 @@ export function BookedView({ trip }: { trip: TripRow }) {
 
         <Tile tone="butter" className="flex flex-col gap-3 sm:p-6">
           <TileTitle className="text-[24px]">Before you go</TileTitle>
-          <Todo href={`/trips/${trip.id}#checks`}>
+          <Todo href={accessToken ? `/trips/${trip.id}?access_token=${accessToken}#checks` : `/trips/${trip.id}#checks`}>
             {trip.protection_plan ? "Upload your licence and a selfie" : "Upload your licence and add your insurance"}
           </Todo>
           <Todo href={calendarUrl(trip)} external>
             Add the trip to your calendar
           </Todo>
-          <Todo href={`/messages/new?trip=${trip.id}`}>Tell {host} when you&apos;ll arrive</Todo>
+          <Todo href={accessToken ? `/messages/new?trip=${trip.id}&access_token=${accessToken}` : `/messages/new?trip=${trip.id}`}>Tell {host} when you&apos;ll arrive</Todo>
         </Tile>
+
+        {accessToken && (
+          <Tile className="flex flex-col gap-3 sm:p-6">
+            <TileTitle className="text-[24px]">Save your login</TileTitle>
+            <p className="text-[15px] text-slate">
+              Set a password so you can sign back in without needing the link from your email.
+            </p>
+            <SetPasswordForm tripId={trip.id} accessToken={accessToken} />
+          </Tile>
+        )}
       </Container>
     </>
   );

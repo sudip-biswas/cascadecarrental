@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirect } from "@/lib/utils";
 
-const PROTECTED_GUEST_PATHS = ["/trips", "/messages", "/profile", "/favorites"];
+// /trips list requires auth; /trips/[id] detail pages handle auth themselves via access_token.
+// /messages/new is open to signed-out users (pre-booking inquiry form); other /messages/* are protected.
+const PROTECTED_GUEST_PATHS = ["/profile", "/favorites"];
 const PROTECTED_HOST_PATHS = ["/host"];
 const AUTH_PATHS = ["/login", "/register"];
 
@@ -51,6 +53,10 @@ export async function proxy(request: NextRequest) {
 
   const isProtected =
     PROTECTED_GUEST_PATHS.some((p) => pathname.startsWith(p)) ||
+    // /trips list requires sign-in; /trips/[id] detail pages let through (page checks access_token).
+    pathname === "/trips" ||
+    // /messages/new is an open inquiry form; all other /messages/* require sign-in.
+    (pathname.startsWith("/messages") && pathname !== "/messages/new") ||
     // Whole segments, so public host pages at /hosts/[id] stay public.
     PROTECTED_HOST_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
