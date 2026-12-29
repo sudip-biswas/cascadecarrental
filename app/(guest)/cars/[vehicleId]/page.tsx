@@ -82,7 +82,7 @@ const CAR_SELECT =
 /** Shared by the page and its metadata, so the car is read once per request. */
 const getCar = cache(async (id: string) => {
   const supabase = await createClient();
-  const { data } = await supabase.from("vehicles").select(CAR_SELECT).eq("id", id).neq("status", "suspended").maybeSingle();
+  const { data } = await supabase.from("vehicles").select(CAR_SELECT).eq("id", id).neq("status", "suspended").not("approved_at", "is", null).maybeSingle();
   return data as unknown as CarRow | null;
 });
 

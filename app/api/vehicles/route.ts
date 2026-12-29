@@ -146,7 +146,8 @@ export async function POST(req: Request) {
       max_trip_days: v.maxTripDays,
       advance_notice_hours: v.advanceNoticeHours,
       instant_book: v.instantBook,
-      status: v.images.length >= LIMITS.photosToList ? "listed" : "unlisted",
+      // New listings always start unlisted pending Cascade approval.
+      status: "unlisted",
     })
     .select("id")
     .single();
@@ -184,5 +185,5 @@ export async function POST(req: Request) {
   // New cars price dynamically from day one, like every other car.
   await refreshAutoPrices([vehicle.id]).catch((err) => console.error("[vehicles] dynamic prices failed", err));
 
-  return NextResponse.json({ vehicleId: vehicle.id, listed: v.images.length >= LIMITS.photosToList });
+  return NextResponse.json({ vehicleId: vehicle.id, listed: false });
 }

@@ -111,6 +111,7 @@ export default async function HostCarPage({ params }: PageProps<"/host/vehicles/
               vehicleId={car.id}
               status={car.status}
               photoCount={photos.length}
+              approved={!!car.approved_at}
               inspectionOverdue={inspectionOverdue}
             />
             {car.status === "listed" && (

@@ -40,8 +40,10 @@ function InspectionTag({ car }: { car: Listing }) {
   );
 }
 
-function StatusBadge({ status, className }: { status: Listing["status"]; className?: string }) {
-  const s = STATUS_DOT[status];
+function StatusBadge({ car, className }: { car: Listing; className?: string }) {
+  // Unlisted + unapproved → "Pending review"
+  const key = car.status === "unlisted" && !car.approved_at ? "pending" : car.status;
+  const s = STATUS_DOT[key];
   return (
     <span className={cn("flex w-fit items-center gap-1.5 rounded-[10px] bg-white px-2.5 py-1.5 text-[13px] font-bold", className)}>
       <span className={cn("size-2 rounded-full", s.dot)} />
@@ -66,7 +68,7 @@ export function ListingGrid({ cars }: { cars: Listing[] }) {
                 sizes="(max-width: 768px) 100vw, 420px"
                 className="aspect-[16/10] w-full rounded-[22px]"
               />
-              <StatusBadge status={car.status} className="absolute top-3 left-3" />
+              <StatusBadge car={car} className="absolute top-3 left-3" />
             </Link>
             <ListingActions vehicleId={car.id} name={name} previewHref={carPath(car)} className="absolute top-6 right-6" />
             <div className="flex flex-col gap-3 px-2">
@@ -132,7 +134,7 @@ export function ListingList({ cars }: { cars: Listing[] }) {
                 </span>
               </Link>
               <span className="flex flex-col gap-1.5">
-                <StatusBadge status={car.status} className="bg-board" />
+                <StatusBadge car={car} className="bg-board" />
                 <InspectionTag car={car} />
               </span>
               <span className="order-last flex basis-full flex-col text-[15px] md:order-none md:basis-auto">

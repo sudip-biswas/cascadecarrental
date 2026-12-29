@@ -54,7 +54,7 @@ export type TripSpan = { starts_at: string; ends_at: string };
 
 export type Listing = Pick<
   Vehicle,
-  "id" | "make" | "model" | "year" | "trim" | "license_plate" | "location_name" | "daily_rate_cents" | "status" | "rating_avg" | "trip_count"
+  "id" | "make" | "model" | "year" | "trim" | "license_plate" | "location_name" | "daily_rate_cents" | "status" | "rating_avg" | "trip_count" | "approved_at"
 > & {
   vehicle_images: Pick<VehicleImage, "url" | "is_cover" | "position">[];
   state: TripState;

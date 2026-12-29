@@ -201,6 +201,7 @@ export type Database = {
           weekend_min_two_days: boolean;
           mileage: number | null;
           title_status: string | null;
+          approved_at: string | null;
         };
         Insert: {
           id?: string;
@@ -258,6 +259,7 @@ export type Database = {
           weekend_min_two_days?: boolean;
           mileage?: number | null;
           title_status?: string | null;
+          approved_at?: string | null;
         };
         Update: {
           id?: string;
@@ -314,6 +316,7 @@ export type Database = {
           weekend_min_two_days?: boolean;
           mileage?: number | null;
           title_status?: string | null;
+          approved_at?: string | null;
         };
         Relationships: [
           {

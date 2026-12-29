@@ -16,7 +16,7 @@ export async function loadListings(hostId: string): Promise<Listing[]> {
     admin
       .from("vehicles")
       .select(
-        "id, make, model, year, trim, license_plate, location_name, daily_rate_cents, status, rating_avg, trip_count, created_at, vehicle_images(url, is_cover, position)"
+        "id, make, model, year, trim, license_plate, location_name, daily_rate_cents, status, approved_at, rating_avg, trip_count, created_at, vehicle_images(url, is_cover, position)"
       )
       .eq("host_id", hostId)
       .order("created_at", { ascending: true }),

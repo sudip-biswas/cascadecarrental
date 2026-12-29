@@ -13,11 +13,14 @@ export function VehicleStatusToggle({
   vehicleId,
   status: initial,
   photoCount,
+  approved = true,
   inspectionOverdue = false,
 }: {
   vehicleId: string;
   status: Vehicle["status"];
   photoCount: number;
+  /** False when approved_at IS NULL — car is pending Cascade review and can't go live yet. */
+  approved?: boolean;
   /** An unlisted car with an overdue inspection can't be listed until a passing one is in. */
   inspectionOverdue?: boolean;
 }) {
@@ -29,6 +32,14 @@ export function VehicleStatusToggle({
     return (
       <span className="rounded-[14px] bg-error-soft px-3.5 py-2.5 text-[15px] font-bold text-error">
         Suspended by Cascade, so it can&apos;t be listed right now
+      </span>
+    );
+  }
+
+  if (!approved) {
+    return (
+      <span className="rounded-[14px] bg-butter px-3.5 py-2.5 text-[15px] font-bold text-butter-ink">
+        Pending Cascade review — we&apos;ll reach out once it&apos;s approved
       </span>
     );
   }

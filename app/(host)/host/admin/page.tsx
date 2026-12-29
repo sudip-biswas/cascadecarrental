@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, CalendarClock, Flag, Gavel, Receipt, Shield, ShieldAlert, TicketPercent, Users, type LucideIcon } from "lucide-react";
+import { BadgeCheck, CalendarClock, Car, Flag, Gavel, Receipt, Shield, ShieldAlert, TicketPercent, Users, type LucideIcon } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NO_INDEX } from "@/lib/site";
 import { PageTitle, Tile, type Tone } from "@/components/kit";
@@ -28,7 +28,7 @@ export default async function AdminPage() {
   const now = new Date().toISOString();
   const count = { count: "exact", head: true } as const;
 
-  const [disputes, claims, awaiting, pickups, returns, verifications, promos, reports] = await Promise.all([
+  const [disputes, claims, awaiting, pickups, returns, verifications, promos, reports, pendingVehicles] = await Promise.all([
     admin.from("trip_charges").select("id", count).eq("status", "disputed"),
     admin.from("trip_claims").select("id", count).eq("status", "escalated"),
     admin.from("trip_charges").select("id", count).eq("status", "requested"),
@@ -47,6 +47,7 @@ export default async function AdminPage() {
     admin.from("profiles").select("id", count).eq("identity_status", "pending"),
     admin.from("promo_codes").select("id", count).eq("active", true).or(`expires_at.is.null,expires_at.gt.${now}`),
     admin.from("listing_reports").select("id", count).eq("status", "open"),
+    admin.from("vehicles").select("id", count).is("approved_at", null).neq("status", "suspended"),
   ]);
 
   return (
@@ -67,6 +68,7 @@ export default async function AdminPage() {
         <Stat href="/host/admin/users?q=pending" label="Pending verifications" count={verifications.count ?? 0} icon={BadgeCheck} tone="lilac" />
         <Stat href="/host/admin/promos" label="Active promo codes" count={promos.count ?? 0} icon={TicketPercent} tone="mint" />
         <Stat href="/host/admin/reports" label="Reported listings" count={reports.count ?? 0} icon={Flag} tone="peach" />
+        <Stat href="/host/admin/vehicles" label="Listings pending review" count={pendingVehicles.count ?? 0} icon={Car} tone="butter" />
       </div>
 
       <Tile className="flex flex-wrap gap-2">
@@ -78,6 +80,7 @@ export default async function AdminPage() {
           { href: "/host/admin/promos", label: "Promo codes", icon: TicketPercent },
           { href: "/host/admin/personas", label: "Personas", icon: Shield },
           { href: "/host/admin/reports", label: "Reported listings", icon: Flag },
+          { href: "/host/admin/vehicles", label: "Vehicle approvals", icon: Car },
         ].map(({ href, label, icon: Icon }) => (
           <Link
             key={href}

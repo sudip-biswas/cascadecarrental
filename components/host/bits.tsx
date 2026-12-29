@@ -82,6 +82,7 @@ export const STATUS_DOT: Record<string, { label: string; dot: string }> = {
   listed: { label: "Listed", dot: "bg-[#1f9d55]" },
   unlisted: { label: "Unlisted", dot: "bg-quiet" },
   suspended: { label: "Suspended", dot: "bg-error" },
+  pending: { label: "Pending review", dot: "bg-[#f59e0b]" },
 };
 
 /** Legend chip for the calendar colours. */

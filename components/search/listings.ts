@@ -27,7 +27,7 @@ function quoted(value: string) {
 const SEARCH_RADIUS = { lat: 0.45, lng: 0.60 };
 
 function listedQuery(supabase: Client) {
-  return supabase.from("vehicles").select(LISTED_VEHICLE_SELECT).eq("status", "listed");
+  return supabase.from("vehicles").select(LISTED_VEHICLE_SELECT).eq("status", "listed").not("approved_at", "is", null);
 }
 
 /**
@@ -158,7 +158,8 @@ export async function filterOptions(supabase: Client) {
   const { data, error } = await supabase
     .from("vehicles")
     .select("make, model, year, daily_rate_cents")
-    .eq("status", "listed");
+    .eq("status", "listed")
+    .not("approved_at", "is", null);
   if (error) throw error;
   const makes = new Map<string, Set<string>>();
   for (const car of data) makes.set(car.make, (makes.get(car.make) ?? new Set()).add(car.model));
