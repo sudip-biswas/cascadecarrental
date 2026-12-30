@@ -257,7 +257,7 @@ function tripValues(trip: SendTrip): Record<string, string> {
 }
 
 /** The trip's conversation, started by the host if the guest hasn't written yet. */
-async function tripConversation(trip: Pick<SendTrip, "id" | "guest_id" | "host_id">): Promise<string | null> {
+export async function tripConversation(trip: Pick<SendTrip, "id" | "guest_id" | "host_id">): Promise<string | null> {
   const admin = createAdminClient();
   const find = () =>
     admin

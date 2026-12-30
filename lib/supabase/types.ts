@@ -564,6 +564,8 @@ export type Database = {
           pickup_options_sent_at: string | null;
           confirmation_email_sent_at: string | null;
           followup_sent_at: string | null;
+          google_review_asked_at: string | null;
+          google_review_reminder_sent_at: string | null;
         };
         Insert: {
           id?: string;
@@ -627,6 +629,8 @@ export type Database = {
           pickup_options_sent_at?: string | null;
           confirmation_email_sent_at?: string | null;
           followup_sent_at?: string | null;
+          google_review_asked_at?: string | null;
+          google_review_reminder_sent_at?: string | null;
         };
         Update: {
           id?: string;
@@ -689,6 +693,8 @@ export type Database = {
           pickup_options_sent_at?: string | null;
           confirmation_email_sent_at?: string | null;
           followup_sent_at?: string | null;
+          google_review_asked_at?: string | null;
+          google_review_reminder_sent_at?: string | null;
         };
         Relationships: [
           {

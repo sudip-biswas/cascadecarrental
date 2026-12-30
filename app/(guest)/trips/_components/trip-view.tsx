@@ -4,7 +4,6 @@ import { ArrowLeft, MapPin } from "lucide-react";
 import { Container, Divider, PriceRow, Tag, Tile, TileTitle } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { CancelTripButton } from "@/components/trips/CancelTripButton";
-import { ReviewForm } from "@/components/trips/ReviewForm";
 import { InspectionPanel } from "@/components/trip-panels/InspectionPanel";
 import { ChargesPanel } from "@/components/trip-panels/ChargesPanel";
 import { ClaimsPanel } from "@/components/trip-panels/ClaimsPanel";
@@ -107,13 +106,11 @@ function Countdown({ trip, now }: { trip: TripRow; now: Date }) {
 
 export function TripView({
   trip,
-  reviewed,
   userId,
   report = false,
   accessToken,
 }: {
   trip: TripRow;
-  reviewed: boolean;
   userId: string;
   /** Came from the incident card to report damage. */
   report?: boolean;
@@ -187,7 +184,7 @@ export function TripView({
 
           <InstructionsPanel tripId={trip.id} viewer="guest" userId={userId} />
 
-          {trip.status === "completed" && !reviewed && <ReviewForm tripId={trip.id} carName={carName(trip)} />}
+          {/* On-site review form hidden — guests are invited via the trip message thread instead. */}
 
           <ChangePanel tripId={trip.id} viewer="guest" userId={userId} />
           <DriversPanel tripId={trip.id} userId={userId} />

@@ -35,7 +35,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     const anonTrip = anonData as unknown as TripRow | null;
     if (!anonTrip) notFound();
     if (booked === "1") return <BookedView trip={anonTrip} accessToken={access_token as string} />;
-    return <TripView trip={anonTrip} reviewed={false} userId={anonTrip.guest_id} report={false} accessToken={access_token as string} />;
+    return <TripView trip={anonTrip} userId={anonTrip.guest_id} report={false} accessToken={access_token as string} />;
   }
 
   await settleTripStatuses(user.id);
@@ -78,13 +78,6 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     redirect(`/cars/${trip.vehicle.id}/checkout?${again}`);
   }
 
-  const { data: review } = await supabase
-    .from("reviews")
-    .select("id")
-    .eq("trip_id", tripId)
-    .eq("reviewer_id", user.id)
-    .maybeSingle();
-
   // The exact pick-up address is private until the host has said yes.
   const confirmed = trip.status === "approved" || trip.status === "active" || trip.status === "completed";
   if (confirmed && trip.vehicle) {
@@ -98,5 +91,5 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
 
   const cancelled = trip.status === "cancelled_guest" || trip.status === "cancelled_host";
   if (booked === "1" && !cancelled) return <BookedView trip={trip} />;
-  return <TripView trip={trip} reviewed={!!review} userId={user.id} report={report === "1"} />;
+  return <TripView trip={trip} userId={user.id} report={report === "1"} />;
 }

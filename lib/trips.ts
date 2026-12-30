@@ -5,11 +5,11 @@ import type { Database, Trip } from "@/lib/supabase/types";
 import { stripe } from "@/lib/stripe/server";
 import { CANCEL_REASON } from "@/lib/trip-status";
 import { hostEarningsCents, type DailyPrices } from "@/lib/pricing";
-import { notifyTrip, notifyTripLater, type TripEvent } from "@/lib/notify";
+import { notify, notifyTrip, notifyTripLater, type TripEvent } from "@/lib/notify";
 import { holdDeposit } from "@/lib/charges";
 import { isPayOverTime } from "@/lib/pay-over-time";
 import { withBuffer } from "@/lib/trip-rules";
-import { sendDueScheduledMessages, sendAirportPickupOptionsLater, syncTripMessagesLater } from "@/lib/scheduled-messages";
+import { sendDueScheduledMessages, sendAirportPickupOptionsLater, syncTripMessagesLater, tripConversation } from "@/lib/scheduled-messages";
 import { askForLicenceReviewLater } from "@/lib/guest-checks";
 import { allRows } from "@/lib/supabase/all-rows";
 import { pluralize } from "@/lib/utils";
@@ -343,6 +343,10 @@ export interface SettleResult {
   depositsRetried?: number;
   /** Abandoned-checkout follow-up emails sent this pass. */
   followups?: number;
+  /** Google review asks (in-thread messages) sent this pass. */
+  reviewAsks?: number;
+  /** Google review email reminders sent this pass. */
+  reviewReminders?: number;
 }
 
 const PAYOUT_SELECT = "id, host_id, subtotal_cents, stripe_charge_id";
@@ -493,6 +497,8 @@ async function settle(scope: string | null): Promise<SettleResult> {
   }
 
   result.followups = await sendAbandonedCheckoutFollowups(admin, scope);
+  result.reviewAsks = await sendGoogleReviewAsks(admin, scope);
+  result.reviewReminders = await sendGoogleReviewReminders(admin, scope);
 
   return result;
 }
@@ -581,6 +587,188 @@ async function sendAbandonedCheckoutFollowups(
         "The car is still available — tap the button below to complete your booking.",
       ],
       action: { label: "Continue your booking", href },
+    }).catch(() => null);
+
+    sent++;
+  }
+  return sent;
+}
+
+// ---------------------------------------------------------------------------
+// Google review asks (Brief: Automated Google review ask at trip end)
+// ---------------------------------------------------------------------------
+
+const GOOGLE_REVIEW_URL = "https://g.page/r/CUk1hFxZIzobEBM/review";
+
+const GOOGLE_REVIEW_MSG_FIRST_TIME =
+  "Hi, we hope the trip went well! If you have a moment, we'd love a Google review — it takes less than a minute and really helps us out. " +
+  GOOGLE_REVIEW_URL;
+
+const GOOGLE_REVIEW_MSG_REPEAT =
+  "Hi, great to have you back — hope the trip went smoothly! If you have a moment, we'd love a Google review. It takes less than a minute. " +
+  GOOGLE_REVIEW_URL;
+
+/**
+ * Sends a one-time in-thread Google review ask to guests whose trip completed
+ * 2–48 hours ago. Runs via settle() on both page load and the daily cron.
+ * Stamps google_review_asked_at before posting so concurrent runs never double-send.
+ *
+ * Skip rules: open damage claim, disputed trip charge, refunded payment, no email.
+ */
+async function sendGoogleReviewAsks(
+  admin: ReturnType<typeof createAdminClient>,
+  scope: string | null
+): Promise<number> {
+  const nowMs = Date.now();
+  const windowStart = new Date(nowMs - 48 * HOUR).toISOString(); // at most 48 h ago
+  const windowEnd = new Date(nowMs - 2 * HOUR).toISOString();    // at least 2 h ago
+
+  const baseQuery = admin
+    .from("trips")
+    .select("id, guest_id, host_id, completed_at")
+    .eq("status", "completed")
+    .eq("payment_status", "captured")
+    .is("google_review_asked_at", null)
+    .gte("completed_at", windowStart)
+    .lte("completed_at", windowEnd);
+
+  const { data: candidates } = await (scope ? baseQuery.or(scope) : baseQuery);
+  if (!candidates?.length) return 0;
+
+  let sent = 0;
+  for (const trip of candidates) {
+    // Skip if there is an open damage claim on this trip.
+    const { data: openClaim } = await admin
+      .from("trip_claims")
+      .select("id")
+      .eq("trip_id", trip.id)
+      .not("status", "in", '("resolved","closed")')
+      .limit(1);
+    if (openClaim?.length) continue;
+
+    // Skip if any trip charge is in a disputed state.
+    const { data: disputedCharge } = await admin
+      .from("trip_charges")
+      .select("id")
+      .eq("trip_id", trip.id)
+      .eq("status", "disputed")
+      .limit(1);
+    if (disputedCharge?.length) continue;
+
+    // Skip if the guest has no email address.
+    const { data: authUser } = await admin.auth.admin.getUserById(trip.guest_id);
+    if (!authUser?.user?.email) continue;
+
+    // Check whether this is a first-time or repeat guest (prior completed trip).
+    const { data: priorTrips } = await admin
+      .from("trips")
+      .select("id")
+      .eq("guest_id", trip.guest_id)
+      .eq("status", "completed")
+      .lt("completed_at", trip.completed_at!)
+      .limit(1);
+    const isRepeat = !!priorTrips?.length;
+
+    // Atomically claim — prevents double-send on concurrent runs.
+    const { data: claimed } = await admin
+      .from("trips")
+      .update({ google_review_asked_at: new Date().toISOString() })
+      .eq("id", trip.id)
+      .is("google_review_asked_at", null)
+      .select("id");
+    if (!claimed?.length) continue; // another concurrent run already claimed it
+
+    try {
+      const conversationId = await tripConversation(trip);
+      if (!conversationId) throw new Error("no conversation");
+
+      const body = isRepeat ? GOOGLE_REVIEW_MSG_REPEAT : GOOGLE_REVIEW_MSG_FIRST_TIME;
+      const { error } = await admin
+        .from("messages")
+        .insert({ conversation_id: conversationId, sender_id: trip.host_id, body });
+      if (error) throw error;
+
+      await notify({
+        userId: trip.guest_id,
+        kind: "message",
+        title: "New message from your host",
+        body: body.length > 280 ? `${body.slice(0, 277)}…` : body,
+        href: `/messages/${conversationId}`,
+        tripId: trip.id,
+        dedupeKey: `google-review-ask:${trip.id}`,
+        actionLabel: "Open message",
+      });
+      sent++;
+    } catch (err) {
+      // Release the stamp so the next run retries.
+      console.error("[google-review-ask] send failed", trip.id, err);
+      await admin
+        .from("trips")
+        .update({ google_review_asked_at: null })
+        .eq("id", trip.id);
+    }
+  }
+  return sent;
+}
+
+/**
+ * Sends a one-time email reminder to guests who received a Google review ask
+ * 3–7 days ago and haven't been reminded yet.
+ */
+async function sendGoogleReviewReminders(
+  admin: ReturnType<typeof createAdminClient>,
+  scope: string | null
+): Promise<number> {
+  const nowMs = Date.now();
+  const reminderStart = new Date(nowMs - 7 * 24 * HOUR).toISOString(); // at most 7 days ago
+  const reminderEnd = new Date(nowMs - 3 * 24 * HOUR).toISOString();   // at least 3 days ago
+
+  const baseQuery = admin
+    .from("trips")
+    .select("id, guest_id, vehicle_id")
+    .eq("status", "completed")
+    .eq("payment_status", "captured")
+    .is("google_review_reminder_sent_at", null)
+    .not("google_review_asked_at", "is", null)
+    .gte("google_review_asked_at", reminderStart)
+    .lte("google_review_asked_at", reminderEnd);
+
+  const { data: due } = await (scope ? baseQuery.or(scope) : baseQuery);
+  if (!due?.length) return 0;
+
+  let sent = 0;
+  for (const trip of due) {
+    // Guest must still have an email.
+    const { data: authUser } = await admin.auth.admin.getUserById(trip.guest_id);
+    const email = authUser?.user?.email;
+    if (!email) continue;
+
+    // Fetch vehicle name for the subject line.
+    const { data: vehicle } = await admin
+      .from("vehicles")
+      .select("year, make, model")
+      .eq("id", trip.vehicle_id)
+      .maybeSingle();
+
+    // Atomically claim — prevents double-send on concurrent runs.
+    const { data: claimed } = await admin
+      .from("trips")
+      .update({ google_review_reminder_sent_at: new Date().toISOString() })
+      .eq("id", trip.id)
+      .is("google_review_reminder_sent_at", null)
+      .select("id");
+    if (!claimed?.length) continue;
+
+    const carLabel = vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : "your rental";
+    await sendEmail({
+      to: email,
+      subject: "Quick reminder — leave us a review on Google",
+      lines: [
+        `We hope your trip in the ${carLabel} went smoothly.`,
+        "We wanted to send one quick reminder: a Google review helps more guests find us and takes less than a minute.",
+        GOOGLE_REVIEW_URL,
+        "Already left one? Thank you — please ignore this.",
+      ],
     }).catch(() => null);
 
     sent++;
