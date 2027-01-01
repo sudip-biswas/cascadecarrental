@@ -79,6 +79,23 @@ export function RegisterForm({ redirectTo = "/" }: { redirectTo?: string }) {
       router.refresh();
       return;
     }
+    // Anti-enumeration: Supabase returns no error and no session for an email that
+    // already has a confirmed account (e.g. created silently by guest checkout).
+    // identities: [] is the tell. Treat it the same as the already-registered branch.
+    if ((result.user?.identities?.length ?? 1) === 0) {
+      const { error: otpError } = await createClient().auth.signInWithOtp({
+        email: data.email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        },
+      });
+      if (!otpError) {
+        setMagicLinkSent(data.email);
+        return;
+      }
+      setServerError("Couldn't send a sign-in link. Try signing in instead.");
+      return;
+    }
     router.push(`/login?message=check_email${next === "/" ? "" : `&redirectTo=${encodeURIComponent(next)}`}`);
   }
 
